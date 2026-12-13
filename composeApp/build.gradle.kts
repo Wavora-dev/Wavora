@@ -181,6 +181,7 @@ kotlin {
             api(libs.kmpalette.core)
             api(libs.kmpalette.network)
             implementation(libs.ktor.client.cio)
+            implementation(libs.ktor.client.websockets)
 
             // DataStore
             implementation(libs.datastore.preferences)

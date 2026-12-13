@@ -1,5 +1,7 @@
 package com.wavora.app.ui.component
 
+import wavora.composeapp.generated.resources.onboarding_back
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -360,7 +362,7 @@ private fun Toolbar(
                 ) {
                     Icon(
                         imageVector = Icons.Default.ArrowBackIosNew,
-                        contentDescription = null,
+                        contentDescription = stringResource(Res.string.onboarding_back),
                         tint = Color.White,
                     )
                 }

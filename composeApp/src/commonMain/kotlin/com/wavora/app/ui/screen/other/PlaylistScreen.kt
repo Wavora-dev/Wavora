@@ -1,5 +1,6 @@
 package com.wavora.app.ui.screen.other
 
+import wavora.composeapp.generated.resources.close
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -465,7 +466,7 @@ fun PlaylistScreen(
                                                     showSearchBar = !showSearchBar
                                                 },
                                             ) {
-                                                Icon(Icons.Rounded.Search, null, tint = Color.White)
+                                                Icon(Icons.Rounded.Search, stringResource(Res.string.search), tint = Color.White)
                                             }
                                         }
                                     }
@@ -627,7 +628,7 @@ fun PlaylistScreen(
                                                                 showSearchBar = !showSearchBar
                                                             },
                                                         ) {
-                                                            Icon(Icons.Rounded.Search, null, tint = Color.White)
+                                                            Icon(Icons.Rounded.Search, stringResource(Res.string.search), tint = Color.White)
                                                         }
                                                         IconButton(
                                                             onClick = onPlaylistMoreClick,
@@ -1225,7 +1226,7 @@ fun PlaylistScreen(
                                     showSearchBar = !showSearchBar
                                 },
                             ) {
-                                Icon(Icons.Rounded.Close, null, tint = Color.White)
+                                Icon(Icons.Rounded.Close, stringResource(Res.string.close), tint = Color.White)
                             }
                         }
                     }
@@ -1311,7 +1312,7 @@ fun PlaylistScreen(
                                     showSearchBar = !showSearchBar
                                 },
                             ) {
-                                Icon(Icons.Rounded.Search, null, tint = Color.White)
+                                Icon(Icons.Rounded.Search, stringResource(Res.string.search), tint = Color.White)
                             }
                         },
                         colors =

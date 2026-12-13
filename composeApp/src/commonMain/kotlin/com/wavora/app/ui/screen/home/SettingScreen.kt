@@ -1,5 +1,21 @@
 package com.wavora.app.ui.screen.home
 
+import wavora.composeapp.generated.resources.close
+import wavora.composeapp.generated.resources.ui_custom_base_url
+import wavora.composeapp.generated.resources.ui_custom_headers
+import wavora.composeapp.generated.resources.ui_custom_headers_json
+import wavora.composeapp.generated.resources.ui_base_url
+import wavora.composeapp.generated.resources.ui_headers_json
+import wavora.composeapp.generated.resources.together
+import com.wavora.app.ui.component.TogetherSetting
+import wavora.composeapp.generated.resources.audio_output
+import wavora.composeapp.generated.resources.import_playlist
+import wavora.composeapp.generated.resources.search_settings
+import wavora.composeapp.generated.resources.sponsor
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.material3.OutlinedTextField
+import com.wavora.app.ui.component.PlaylistImportButton
+import com.wavora.app.ui.component.AudioOutputSetting
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -596,6 +612,37 @@ fun SettingScreen(
         viewModel.getThumbCacheSize(platformContext)
     }
 
+    val label_ui_custom_base_url = stringResource(Res.string.ui_custom_base_url)
+    val label_ui_custom_headers = stringResource(Res.string.ui_custom_headers)
+    val label_ui_custom_headers_json = stringResource(Res.string.ui_custom_headers_json)
+    val label_ui_base_url = stringResource(Res.string.ui_base_url)
+    val label_ui_headers_json = stringResource(Res.string.ui_headers_json)
+    var settingsQuery by rememberSaveable { mutableStateOf("") }
+    // Texto buscable de cada sección: el filtro muestra las secciones que coinciden.
+    val sectionWords =
+        mapOf(
+            "user_interface" to stringResource(Res.string.user_interface) + " " + stringResource(Res.string.translucent_bottom_navigation_bar) + " " + stringResource(Res.string.blur_fullscreen_lyrics) + " " + stringResource(Res.string.blur_player_background) + " " + stringResource(Res.string.enable_liquid_glass_effect),
+            "content" to stringResource(Res.string.content) + " " + stringResource(Res.string.youtube_account) + " " + stringResource(Res.string.language) + " " + stringResource(Res.string.content_country) + " " + stringResource(Res.string.quality) + " " + stringResource(Res.string.download_quality) + " " + stringResource(Res.string.play_video_for_video_track_instead_of_audio_only),
+            "proxy" to stringResource(Res.string.proxy_type) + " " + stringResource(Res.string.proxy_host) + " " + stringResource(Res.string.proxy_port) + " " + stringResource(Res.string.proxy_username) + " " + stringResource(Res.string.proxy_password),
+            "audio" to stringResource(Res.string.audio) + " " + stringResource(Res.string.normalize_volume) + " " + stringResource(Res.string.skip_silent) + " " + stringResource(Res.string.open_system_equalizer),
+            "playback" to stringResource(Res.string.playback) + " " + stringResource(Res.string.save_playback_state) + " " + stringResource(Res.string.save_shuffle_and_repeat_mode) + " " + stringResource(Res.string.save_last_played) + " " + stringResource(Res.string.kill_service_on_exit) + " " + stringResource(Res.string.keep_service_alive),
+            "crossfade_settings" to stringResource(Res.string.crossfade) + " " + stringResource(Res.string.crossfade_duration) + " " + stringResource(Res.string.crossfade_dj_mode),
+            "lyrics" to stringResource(Res.string.lyrics) + " " + stringResource(Res.string.main_lyrics_provider) + " " + stringResource(Res.string.translation_language),
+            "AI" to "AI IA inteligencia artificial gemini openai api key traducción translation",
+            "spotify" to stringResource(Res.string.spotify) + " " + stringResource(Res.string.log_in_to_spotify) + " " + stringResource(Res.string.enable_spotify_lyrics) + " " + stringResource(Res.string.enable_canvas),
+            "discord" to stringResource(Res.string.discord_integration) + " " + stringResource(Res.string.log_in_to_discord) + " " + stringResource(Res.string.enable_rich_presence),
+            "sponsor_block" to stringResource(Res.string.sponsor) + " " + stringResource(Res.string.enable_sponsor_block) + " " + stringResource(Res.string.categories_sponsor_block),
+            "storage" to stringResource(Res.string.storage) + " " + stringResource(Res.string.player_cache) + " " + stringResource(Res.string.downloaded_cache) + " " + stringResource(Res.string.thumbnail_cache) + " " + stringResource(Res.string.spotify_canvas_cache) + " " + stringResource(Res.string.limit_player_cache),
+            "backup" to stringResource(Res.string.backup) + " " + stringResource(Res.string.backup_downloaded) + " " + stringResource(Res.string.auto_backup) + " " + stringResource(Res.string.backup_frequency),
+            "desktop_performance" to "" + " rendimiento performance gpu",
+            "equalizer" to stringResource(Res.string.equalizer) + " " + stringResource(Res.string.equalizer_enable) + " ecualizador",
+            "scrobbling" to stringResource(Res.string.scrobbling) + " last.fm lastfm",
+            "about_us" to stringResource(Res.string.about_us) + " " + stringResource(Res.string.version) + " " + stringResource(Res.string.auto_check_for_update) + " " + stringResource(Res.string.check_for_update) + " " + stringResource(Res.string.author),
+            "together" to stringResource(Res.string.together) + " listen together sala amigos",
+            "import" to stringResource(Res.string.import_playlist) + " spotify csv",
+            "audio_output" to stringResource(Res.string.audio_output) + " parlantes auriculares speakers",
+        )
+
     LazyColumn(
         contentPadding = innerPadding,
         modifier =
@@ -603,10 +650,28 @@ fun SettingScreen(
                 .padding(horizontal = 16.dp)
                 .hazeSource(hazeState),
     ) {
+        fun section(
+            key: String,
+            content: @Composable LazyItemScope.() -> Unit,
+        ) {
+            val query = settingsQuery.trim()
+            if (query.isEmpty() || sectionWords[key].orEmpty().contains(query, ignoreCase = true)) {
+                item(key = key, content = content)
+            }
+        }
         item {
             Spacer(Modifier.height(64.dp))
         }
-        item(key = "user_interface") {
+        item(key = "search") {
+            OutlinedTextField(
+                value = settingsQuery,
+                onValueChange = { settingsQuery = it },
+                label = { Text(stringResource(Res.string.search_settings)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        section("user_interface") {
             Column {
                 Spacer(Modifier.height(16.dp))
                 Text(text = stringResource(Res.string.user_interface), style = LocalAppTypography.current.labelMedium, color = white)
@@ -639,7 +704,7 @@ fun SettingScreen(
                 }
             }
         }
-        item(key = "content") {
+        section("content") {
             Column {
                 Text(
                     text = stringResource(Res.string.content),
@@ -869,7 +934,7 @@ fun SettingScreen(
                 )
             }
         }
-        item(key = "proxy") {
+        section("proxy") {
             Crossfade(usingProxy) { it ->
                 if (it) {
                     Column {
@@ -1029,7 +1094,7 @@ fun SettingScreen(
             }
         }
         if (getPlatform() == Platform.Android) {
-            item(key = "audio") {
+            section("audio") {
                 Column {
                     Text(
                         text = stringResource(Res.string.audio),
@@ -1059,7 +1124,7 @@ fun SettingScreen(
                 }
             }
         }
-        item(key = "playback") {
+        section("playback") {
             Column {
                 Text(
                     text = stringResource(Res.string.playback),
@@ -1092,7 +1157,7 @@ fun SettingScreen(
             }
         }
         // Crossfade Settings (all platforms)
-        item(key = "crossfade_settings") {
+        section("crossfade_settings") {
             Column {
                 SettingItem(
                     title = stringResource(Res.string.crossfade),
@@ -1169,7 +1234,7 @@ fun SettingScreen(
                 }
             }
         }
-        item(key = "lyrics") {
+        section("lyrics") {
             Column {
                 Text(
                     text = stringResource(Res.string.lyrics),
@@ -1335,7 +1400,7 @@ fun SettingScreen(
                 )
             }
         }
-        item(key = "AI") {
+        section("AI") {
             Column {
                 Text(text = stringResource(Res.string.ai), style = LocalAppTypography.current.labelMedium, color = white, modifier = Modifier.padding(vertical = 8.dp))
                 SettingItem(
@@ -1434,15 +1499,15 @@ fun SettingScreen(
                 // Custom OpenAI Base URL - only show when Custom OpenAI is selected
                 if (aiProvider == DataStoreManager.AI_PROVIDER_CUSTOM_OPENAI) {
                     SettingItem(
-                        title = "Custom Base URL",
+                        title = label_ui_custom_base_url,
                         subtitle = customOpenAIBaseUrl.ifEmpty { "https://api.openai.com/v1/" },
                         onClick = {
                             viewModel.setAlertData(
                                 SettingAlertState(
-                                    title = "Custom Base URL",
+                                    title = label_ui_custom_base_url,
                                     textField =
                                         SettingAlertState.TextFieldData(
-                                            label = "Base URL",
+                                            label = label_ui_base_url,
                                             value = customOpenAIBaseUrl,
                                             verifyCodeBlock = {
                                                 (it.isEmpty() || it.startsWith("http")) to "Invalid URL format"
@@ -1459,15 +1524,15 @@ fun SettingScreen(
                         },
                     )
                     SettingItem(
-                        title = "Custom Headers",
+                        title = label_ui_custom_headers,
                         subtitle = if (customOpenAIHeaders.isNotEmpty()) "Configured" else "Not set",
                         onClick = {
                             viewModel.setAlertData(
                                 SettingAlertState(
-                                    title = "Custom Headers (JSON)",
+                                    title = label_ui_custom_headers_json,
                                     textField =
                                         SettingAlertState.TextFieldData(
-                                            label = "Headers JSON",
+                                            label = label_ui_headers_json,
                                             value = customOpenAIHeaders,
                                             verifyCodeBlock = { input ->
                                                 if (input.isEmpty()) {
@@ -1507,7 +1572,7 @@ fun SettingScreen(
                 )
             }
         }
-        item(key = "spotify") {
+        section("spotify") {
             Column {
                 Text(
                     text = stringResource(Res.string.spotify),
@@ -1555,7 +1620,7 @@ fun SettingScreen(
                 )
             }
         }
-        item(key = "discord") {
+        section("discord") {
             Column {
                 Text(
                     text = stringResource(Res.string.discord_integration),
@@ -1592,7 +1657,7 @@ fun SettingScreen(
                 )
             }
         }
-        item(key = "sponsor_block") {
+        section("sponsor_block") {
             Column {
                 Text(
                     text = stringResource(Res.string.sponsorBlock),
@@ -1670,7 +1735,7 @@ fun SettingScreen(
             }
         }
         if (getPlatform() == Platform.Android) {
-            item(key = "storage") {
+            section("storage") {
                 Column {
                     Text(
                         text = stringResource(Res.string.storage),
@@ -1981,7 +2046,7 @@ fun SettingScreen(
                 }
             }
         }
-        item(key = "backup") {
+        section("backup") {
             Column {
                 Text(
                     text = stringResource(Res.string.backup),
@@ -2123,10 +2188,10 @@ fun SettingScreen(
         // implementación (ej. iOS, todavía no implementado).
         // v2.3: Rendimiento (PC) - aceleración por hardware, teclas multimedia,
         // atajos y modo diagnóstico. Solo Desktop dibuja algo acá.
-        item(key = "desktop_performance") {
+        section("desktop_performance") {
             PlatformPerformanceSettings()
         }
-        item(key = "equalizer") {
+        section("equalizer") {
             SettingItem(
                 title = stringResource(Res.string.equalizer),
                 subtitle = stringResource(Res.string.equalizer_enable),
@@ -2140,7 +2205,7 @@ fun SettingScreen(
         // Se deja SIEMPRE visible (en vez de chequear la plataforma acá) porque
         // ScrobblingScreen ya maneja el caso "no soportado" con su propio mensaje si
         // algún día corre en una plataforma sin soporte (ej. iOS, todavía no implementado).
-        item(key = "scrobbling") {
+        section("scrobbling") {
             SettingItem(
                 title = stringResource(Res.string.scrobbling),
                 subtitle = "Last.fm / ListenBrainz",
@@ -2149,7 +2214,18 @@ fun SettingScreen(
                 },
             )
         }
-        item(key = "about_us") {
+        section("together") {
+            TogetherSetting()
+        }
+        section("import") {
+            PlaylistImportButton()
+        }
+        if (getPlatform() == Platform.Desktop) {
+            section("audio_output") {
+                AudioOutputSetting()
+            }
+        }
+        section("about_us") {
             Column {
                 Text(
                     text = stringResource(Res.string.about_us),
@@ -2316,7 +2392,7 @@ fun SettingScreen(
                                         .align(Alignment.CenterStart)
                                         .fillMaxHeight(),
                             ) {
-                                Icon(Icons.Outlined.Close, null, tint = Color.White)
+                                Icon(Icons.Outlined.Close, stringResource(Res.string.close), tint = Color.White)
                             }
                             Text(
                                 stringResource(Res.string.youtube_account),

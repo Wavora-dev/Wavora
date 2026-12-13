@@ -2,6 +2,8 @@
 
 package com.wavora.app.ui.screen.player
 
+import wavora.composeapp.generated.resources.ui_mini_player
+import wavora.composeapp.generated.resources.ui_add_to_playlist
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
@@ -1481,7 +1483,7 @@ fun NowPlayingScreenContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                                    contentDescription = "Mini Player",
+                                    contentDescription = stringResource(Res.string.ui_mini_player),
                                     tint = Color.White,
                                 )
                             }
@@ -1952,7 +1954,7 @@ fun NowPlayingScreenContent(
                                                 Icon(
                                                     painter = painterResource(Res.drawable.baseline_playlist_add_24),
                                                     tint = Color.White,
-                                                    contentDescription = "Add to Playlist",
+                                                    contentDescription = stringResource(Res.string.ui_add_to_playlist),
                                                 )
                                             }
 
@@ -2329,6 +2331,7 @@ fun NowPlayingScreenContent(
                                     ) {
                                         screenDataState.lyricsData?.let {
                                             LyricsView(
+                                                songInfo = "${screenDataState.nowPlayingTitle} · ${screenDataState.artistName}",
                                                 lyricsData = it,
                                                 timeLine = sharedViewModel.timeline,
                                                 onLineClick = { f ->

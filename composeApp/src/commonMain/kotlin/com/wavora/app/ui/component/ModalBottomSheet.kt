@@ -1,5 +1,14 @@
 package com.wavora.app.ui.component
 
+import wavora.composeapp.generated.resources.ui_decrease_speed
+import wavora.composeapp.generated.resources.ui_increase_speed
+import wavora.composeapp.generated.resources.ui_decrease_pitch
+import wavora.composeapp.generated.resources.ui_increase_pitch
+import wavora.composeapp.generated.resources.ui_end_of_song
+import wavora.composeapp.generated.resources.equalizer_custom
+import wavora.composeapp.generated.resources.ui_min
+import wavora.composeapp.generated.resources.ui_selected
+import wavora.composeapp.generated.resources.ui_copy
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -1342,7 +1351,7 @@ fun QueueItemBottomSheet(
                                                 painterResource(
                                                     Res.drawable.baseline_keyboard_double_arrow_up_24,
                                                 ),
-                                            contentDescription = "Move up",
+                                            contentDescription = stringResource(Res.string.move_up),
                                         )
                                     }
 
@@ -1352,7 +1361,7 @@ fun QueueItemBottomSheet(
                                                 painterResource(
                                                     Res.drawable.baseline_keyboard_double_arrow_down_24,
                                                 ),
-                                            contentDescription = "Move down",
+                                            contentDescription = stringResource(Res.string.move_down),
                                         )
                                     }
 
@@ -1362,7 +1371,7 @@ fun QueueItemBottomSheet(
                                                 painterResource(
                                                     Res.drawable.baseline_delete_24,
                                                 ),
-                                            contentDescription = "Delete",
+                                            contentDescription = stringResource(Res.string.delete),
                                         )
                                     }
                                 }
@@ -2087,7 +2096,7 @@ fun PlaybackSpeedPitchBottomSheet(
                     ) {
                         Icon(
                             Icons.Rounded.Remove,
-                            contentDescription = "Decrease speed",
+                            contentDescription = stringResource(Res.string.ui_decrease_speed),
                             tint = wavoraTextSecondary,
                         )
                     }
@@ -2109,7 +2118,7 @@ fun PlaybackSpeedPitchBottomSheet(
                     ) {
                         Icon(
                             Icons.Rounded.Add,
-                            contentDescription = "Increase speed",
+                            contentDescription = stringResource(Res.string.ui_increase_speed),
                             tint = wavoraTextSecondary,
                         )
                     }
@@ -2136,7 +2145,7 @@ fun PlaybackSpeedPitchBottomSheet(
                         ) {
                             Icon(
                                 Icons.Rounded.Remove,
-                                contentDescription = "Decrease pitch",
+                                contentDescription = stringResource(Res.string.ui_decrease_pitch),
                                 tint = wavoraTextSecondary,
                             )
                         }
@@ -2155,7 +2164,7 @@ fun PlaybackSpeedPitchBottomSheet(
                         ) {
                             Icon(
                                 Icons.Rounded.Add,
-                                contentDescription = "Increase pitch",
+                                contentDescription = stringResource(Res.string.ui_increase_pitch),
                                 tint = wavoraTextSecondary,
                             )
                         }
@@ -2329,7 +2338,7 @@ fun SleepTimerBottomSheet(
                         contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
                     ) {
                         Text(
-                            text = "End of song",
+                            text = stringResource(Res.string.ui_end_of_song),
                             style = LocalAppTypography.current.bodySmall,
                             color = if (isEndSelected) seed else wavoraTextSecondary,
                             fontWeight = if (isEndSelected) FontWeight.SemiBold else FontWeight.Normal,
@@ -2357,7 +2366,7 @@ fun SleepTimerBottomSheet(
                         contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
                     ) {
                         Text(
-                            text = "Custom",
+                            text = stringResource(Res.string.equalizer_custom),
                             style = LocalAppTypography.current.bodySmall,
                             color = if (isCustomSelected) seed else wavoraTextSecondary,
                             fontWeight = if (isCustomSelected) FontWeight.SemiBold else FontWeight.Normal,
@@ -2384,7 +2393,7 @@ fun SleepTimerBottomSheet(
                             },
                             suffix = {
                                 Text(
-                                    text = "min",
+                                    text = stringResource(Res.string.ui_min),
                                     style = LocalAppTypography.current.bodySmall,
                                     color = wavoraTextSecondary,
                                 )
@@ -3103,7 +3112,7 @@ fun SortPlaylistBottomSheet(
                             if (isSelected) {
                                 Image(
                                     painter = painterResource(Res.drawable.done),
-                                    contentDescription = "Selected",
+                                    contentDescription = stringResource(Res.string.ui_selected),
                                     colorFilter = ColorFilter.tint(seed),
                                     modifier = Modifier.size(32.dp),
                                 )
@@ -3246,7 +3255,7 @@ fun DevCookieLogInBottomSheet(
                             copyToClipboard(cookie.first, cookie.second ?: "")
                             showToast(copied, ToastGravity.Bottom)
                         }) {
-                            Icon(imageVector = Icons.Default.ContentCopy, contentDescription = "Copy")
+                            Icon(imageVector = Icons.Default.ContentCopy, contentDescription = stringResource(Res.string.ui_copy))
                         }
                     }
                 }

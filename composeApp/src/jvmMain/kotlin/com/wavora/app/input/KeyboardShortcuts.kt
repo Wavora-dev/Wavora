@@ -35,8 +35,8 @@ import java.util.prefs.Preferences
  *
  * Para no interferir con la escritura (búsqueda, nombres de playlist, etc.),
  * un atajo tiene que usar Ctrl o Alt, o ser una tecla F1–F12: así nunca choca
- * con escribir texto. Por eso los atajos de "una sola tecla" (como Espacio
- * solo) no se permiten. En modo global la regla es más estricta (ver
+ * con escribir texto. Por eso no se pueden asignar atajos de "una sola tecla".
+ * La excepción fija son Espacio y flechas (ver [plainKeyAction]). En modo global la regla es más estricta (ver
  * [GlobalShortcuts.invalidReason]): una tecla F suelta no alcanza.
  *
  * Se guarda en java.util.prefs (Wavora/Shortcuts).
@@ -228,10 +228,32 @@ object KeyboardShortcuts {
 
         if (!_enabled.value || event.id != KeyEvent.KEY_PRESSED) return false
         val pressed = Binding(event.keyCode, event.modifiersEx and RELEVANT_MODIFIERS)
-        val action = _bindings.value.entries.firstOrNull { it.value == pressed }?.key ?: return false
+        val action =
+            _bindings.value.entries.firstOrNull { it.value == pressed }?.key
+                ?: plainKeyAction(event).takeIf { fromMain }
+                ?: return false
         handler?.invoke(action) ?: return false
         event.consume()
         return true
+    }
+
+    /**
+     * Espacio y flechas sin modificadores en la ventana principal (igual que en el
+     * mini reproductor). Solo si la tecla llega al lienzo de Compose (no a un
+     * navegador embebido, como el del login) y no hay un campo de texto activo:
+     * Compose Desktop expone inputMethodRequests mientras se está escribiendo.
+     */
+    private fun plainKeyAction(event: KeyEvent): Action? {
+        if (event.modifiersEx and RELEVANT_MODIFIERS != 0) return null
+        val component = event.component ?: return null
+        if (!component.javaClass.name.startsWith("org.jetbrains.skiko")) return null
+        if (component.inputMethodRequests != null) return null
+        return when (event.keyCode) {
+            KeyEvent.VK_SPACE -> Action.PLAY_PAUSE
+            KeyEvent.VK_RIGHT -> Action.NEXT
+            KeyEvent.VK_LEFT -> Action.PREVIOUS
+            else -> null
+        }
     }
 
     private fun handleCapture(

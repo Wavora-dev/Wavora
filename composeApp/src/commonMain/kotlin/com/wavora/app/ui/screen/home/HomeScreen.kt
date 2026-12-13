@@ -525,6 +525,7 @@ fun HomeScreen(
                     if (homeData.isEmpty()) {
                         OfflineErrorState(
                             onRetry = onRefresh,
+                            onOpenLocalMix = { navController.navigate(LocalMixDestination) },
                             onOpenDownloaded = {
                                 navController.navigate(
                                     LibraryDynamicPlaylistDestination(

@@ -1,6 +1,8 @@
 package com.wavora.app.ui.component
 
 
+import wavora.composeapp.generated.resources.onboarding_back
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,7 +44,7 @@ fun NormalAppBarPreview() {
             IconButton(onClick = { }) {
                 Icon(
                     painterResource(Res.drawable.baseline_arrow_back_ios_new_24),
-                    contentDescription = "Back",
+                    contentDescription = stringResource(Res.string.onboarding_back),
                 )
             }
         },
@@ -50,7 +52,7 @@ fun NormalAppBarPreview() {
             IconButton(onClick = { }) {
                 Icon(
                     painterResource(Res.drawable.baseline_more_vert_24),
-                    contentDescription = "Back",
+                    contentDescription = stringResource(Res.string.onboarding_back),
                 )
             }
         },

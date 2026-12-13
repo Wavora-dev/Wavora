@@ -1,5 +1,6 @@
 package com.wavora.app.ui.screen.other
 
+import wavora.composeapp.generated.resources.ui_recent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -479,7 +480,7 @@ fun SearchScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
                                             Text(
-                                                text = "Recent",
+                                                text = stringResource(Res.string.ui_recent),
                                                 style = LocalAppTypography.current.labelMedium,
                                                 color = Color.White.copy(alpha = 0.5f),
                                             )

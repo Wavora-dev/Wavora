@@ -1,5 +1,6 @@
 package com.wavora.app.ui.component
 
+import wavora.composeapp.generated.resources.ui_reorder
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -49,6 +50,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -167,7 +170,20 @@ fun SongFullWidthItems(
                     .clickable {
                         onClickListener?.invoke(track?.videoId ?: songEntity?.videoId ?: "")
                     }.animateContentSize()
-                    .pointerInput(Unit) {
+                    // Clic derecho (mouse): abre el mismo menú que el botón "más".
+                    .pointerInput(track?.videoId, songEntity?.videoId, onMoreClickListener) {
+                        val onMore = onMoreClickListener ?: return@pointerInput
+                        val videoId = track?.videoId ?: songEntity?.videoId ?: return@pointerInput
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                    event.changes.forEach { it.consume() }
+                                    onMore(videoId)
+                                }
+                            }
+                        }
+                    }.pointerInput(Unit) {
                         if (!isPlaying && onAddToQueue != null) {
                             detectHorizontalDragGestures(
                                 onHorizontalDrag = { change, dragAmount ->
@@ -337,7 +353,7 @@ fun SongFullWidthItems(
                 ) {
                     Icon(
                         Icons.Rounded.DragHandle,
-                        contentDescription = null,
+                        contentDescription = stringResource(Res.string.ui_reorder),
                         tint = Color.White,
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )

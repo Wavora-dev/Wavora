@@ -1,5 +1,6 @@
 package com.wavora.app.ui.screen.home.analytics
 
+import wavora.composeapp.generated.resources.ui_listened_time
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -268,7 +269,7 @@ fun AnalyticsScreen(
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Text(
-                                            "Listened time",
+                                            stringResource(Res.string.ui_listened_time),
                                             style = LocalAppTypography.current.bodyMedium,
                                             color = Color.White,
                                             maxLines = 1,

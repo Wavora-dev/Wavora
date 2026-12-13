@@ -226,6 +226,7 @@ class VlcPlayerAdapter(
     private val coroutineScope: CoroutineScope,
     private val dataStoreManager: DataStoreManager,
     private val streamRepository: StreamRepository,
+    private val songRepository: com.wavora.domain.repository.SongRepository,
 ) : MediaPlayerInterface {
     // Internal state enum for proper state machine
     private enum class InternalState {
@@ -310,6 +311,18 @@ class VlcPlayerAdapter(
 
         restoreEqualizerFromDataStore()
 
+        // Salida de audio elegida en Ajustes (vacío = predeterminada del sistema).
+        coroutineScope.launch {
+            dataStoreManager.getString("audio_output_device").collect { id ->
+                val previous = audioOutputDevice
+                audioOutputDevice = id.orEmpty()
+                if (previous != audioOutputDevice) {
+                    currentPlayer?.mediaPlayer?.let { applyOutputDeviceTo(it, force = true) }
+                    precachedPlayers.values.forEach { applyOutputDeviceTo(it.player.mediaPlayer, force = true) }
+                }
+            }
+        }
+
         // Load crossfade settings
         coroutineScope.launch {
             dataStoreManager.crossfadeEnabled.collect { enabled ->
@@ -376,9 +389,39 @@ class VlcPlayerAdapter(
     private fun ensureEqualizer(): Equalizer =
         vlcEqualizer ?: mediaPlayerFactory.equalizer().newEqualizer().also { vlcEqualizer = it }
 
+    @Volatile
+    private var audioOutputDevice = ""
+
+    /** [force] permite volver a "predeterminada" (id vacío) en un player que ya tenía otra. */
+    private fun applyOutputDeviceTo(
+        mediaPlayer: uk.co.caprica.vlcj.player.base.MediaPlayer,
+        force: Boolean = false,
+    ) {
+        val id = audioOutputDevice
+        runCatching {
+            if (id.isNotEmpty() || force) mediaPlayer.audio().setOutputDevice(null, id)
+        }.onFailure { Logger.w(TAG, "No se pudo cambiar la salida de audio: ${it.message}") }
+    }
+
+    private fun publishOutputDevices(mediaPlayer: uk.co.caprica.vlcj.player.base.MediaPlayer) {
+        val list =
+            runCatching {
+                mediaPlayer
+                    .audio()
+                    .outputDevices()
+                    .filter { it.deviceId.isNotBlank() }
+                    .joinToString("\n") { "${it.deviceId}\t${it.longName}" }
+            }.getOrNull()
+        if (!list.isNullOrEmpty()) {
+            coroutineScope.launch { dataStoreManager.putString("audio_output_devices", list) }
+        }
+    }
+
     /** Aplica (o quita) el equalizer actual a un MediaPlayer recién creado. */
     private fun applyEqualizerTo(mediaPlayer: uk.co.caprica.vlcj.player.base.MediaPlayer) {
         mediaPlayer.audio().setEqualizer(if (equalizerIsEnabled) vlcEqualizer else null)
+        applyOutputDeviceTo(mediaPlayer)
+        publishOutputDevices(mediaPlayer)
     }
 
     /** Reaplica el equalizer actual a TODOS los players activos (current + precacheados). */
@@ -3701,7 +3744,12 @@ class VlcPlayerAdapter(
             File(getDownloadPath()).listFiles()?.filter {
                 it.name.contains(videoId)
             }
-        if (!downloadFiles.isNullOrEmpty()) {
+        // Un archivo a medias (descarga cortada) sonaría truncado: solo si figura completa.
+        val downloadFinished =
+            !downloadFiles.isNullOrEmpty() &&
+                songRepository.getSongById(videoId).firstOrNull()?.downloadState ==
+                com.wavora.domain.model.entities.DownloadState.STATE_DOWNLOADED
+        if (downloadFinished && !downloadFiles.isNullOrEmpty()) {
             val audioFile = downloadFiles.firstOrNull { !it.name.contains(MERGING_DATA_TYPE.VIDEO) }
             if (audioFile != null && audioFile.length() > 0 && audioFile.exists()) {
                 // VLC accepts absolute file paths directly as MRL

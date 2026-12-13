@@ -1,5 +1,6 @@
 package com.wavora.media3.di
 
+import com.wavora.media3.datasource.isDownloadedFrom
 import android.app.Activity
 import android.content.Context
 import android.content.Context.BIND_AUTO_CREATE
@@ -238,12 +239,7 @@ private fun provideResolvingDataSourceFactory(
         Logger.w("Stream", mediaId)
         Logger.w("Stream", mediaId.startsWith(MERGING_DATA_TYPE.VIDEO).toString())
         val length = if (dataSpec.length >= 0) dataSpec.length else 1
-        if (downloadCache.isCached(
-                mediaId,
-                dataSpec.position,
-                length,
-            )
-        ) {
+        if (downloadCache.isDownloadedFrom(mediaId, dataSpec.position, dataSpec.length)) {
             coroutineScope.launch(Dispatchers.IO) {
                 streamRepository.updateFormat(
                     if (mediaId.contains(MERGING_DATA_TYPE.VIDEO)) {

@@ -31,6 +31,7 @@ private val vlcModule =
                 coroutineScope = get(named(SERVICE_SCOPE)),
                 dataStoreManager = get(),
                 streamRepository = get(),
+                songRepository = get(),
             )
         }
 

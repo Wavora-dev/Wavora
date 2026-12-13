@@ -237,6 +237,12 @@ internal class CrossfadeExoPlayerAdapter(
     @Volatile
     private var ignoreAudioFocusLossEnabled = false
 
+    private val SWAP_FOCUS_GRACE_MS = 2_000L
+
+    // Momento del último relevo de players (crossfade o cambio de tema). Una pérdida de
+    // foco inmediatamente después la provoca la propia app, no otra.
+    private var lastPlayerSwapAtMs = 0L
+
     // Google Cast (Fase 5). true mientras haya una sesión Cast conectada — los
     // métodos de control (play/pause/seekTo/loadAndPlayTrackInternal) chequean
     // esto primero y delegan en castPlayerManager.castPlayerFlow.value en vez
@@ -1943,6 +1949,7 @@ internal class CrossfadeExoPlayerAdapter(
                     // 6. NOW release old player (it has no listeners anymore)
                     if (oldPlayer != null && oldPlayer !== player) {
                         try {
+                            oldPlayer.setAudioAttributes(audioAttributes, false)
                             oldPlayer.stop()
                             oldPlayer.release()
                         } catch (e: Exception) {
@@ -1952,6 +1959,7 @@ internal class CrossfadeExoPlayerAdapter(
 
                     // Enable audio focus and headphone-disconnect handling on the current player
                     // (salvo que el usuario haya activado "ignorar audio focus")
+                    lastPlayerSwapAtMs = android.os.SystemClock.elapsedRealtime()
                     player.setAudioAttributes(audioAttributes, !ignoreAudioFocusLossEnabled)
                     player.setHandleAudioBecomingNoisy(!ignoreAudioFocusLossEnabled)
 
@@ -2019,6 +2027,18 @@ internal class CrossfadeExoPlayerAdapter(
                     playWhenReady: Boolean,
                     reason: Int,
                 ) {
+                    if (!playWhenReady &&
+                        reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS &&
+                        player == currentPlayer &&
+                        android.os.SystemClock.elapsedRealtime() - lastPlayerSwapAtMs < SWAP_FOCUS_GRACE_MS
+                    ) {
+                        lastPlayerSwapAtMs = 0L // un solo intento por relevo
+                        Logger.w(TAG, "Audio focus lost right after player swap, resuming")
+                        android.os.Handler(player.applicationLooper).postDelayed(
+                            { if (player == currentPlayer) player.play() },
+                            250,
+                        )
+                    }
                     // Fase 1 instrumentation (see PROMPT_02 Playback Transition Report). This is
                     // the RAW ExoPlayer event — MediaPlayerListener (the domain-layer
                     // abstraction) doesn't propagate playWhenReady changes on their own, only
@@ -3167,6 +3187,7 @@ internal class CrossfadeExoPlayerAdapter(
         // Cleanup the old current player manually
         currentPlayer?.let { oldPlayer ->
             try {
+                oldPlayer.setAudioAttributes(audioAttributes, false)
                 oldPlayer.stop()
                 oldPlayer.release()
             } catch (e: Exception) {
@@ -3189,6 +3210,7 @@ internal class CrossfadeExoPlayerAdapter(
 
         // Enable audio focus and headphone-disconnect handling on new current player
         // (salvo que el usuario haya activado "ignorar audio focus")
+        lastPlayerSwapAtMs = android.os.SystemClock.elapsedRealtime()
         nextPlayer.setAudioAttributes(audioAttributes, !ignoreAudioFocusLossEnabled)
         nextPlayer.setHandleAudioBecomingNoisy(!ignoreAudioFocusLossEnabled)
 

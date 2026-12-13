@@ -1,5 +1,13 @@
 package com.wavora.app.ui.component
 
+import wavora.composeapp.generated.resources.ui_more_info
+import wavora.composeapp.generated.resources.lyrics_share_image
+import androidx.compose.runtime.collectAsState
+import com.wavora.app.extension.Romanizer
+import com.wavora.domain.manager.DataStoreManager
+import org.koin.compose.koinInject
+import wavora.composeapp.generated.resources.lyrics_earlier
+import wavora.composeapp.generated.resources.lyrics_later
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -250,9 +258,44 @@ fun LyricsView(
     showScrollShadows: Boolean = false,
     backgroundColor: Color = Color(0xFF242424),
     hasBlurBackground: Boolean = false,
+    songInfo: String = "",
 ) {
     val listState = rememberLazyListState()
     val current by timeLine.collectAsStateWithLifecycle()
+
+    val syncType = lyricsData.lyrics.syncType
+    val isSynced = syncType == "LINE_SYNCED" || syncType == "RICH_SYNCED"
+
+    // Ajuste de sincronización, guardado por letra (cambia de canción o de proveedor = otra clave).
+    // Positivo = la letra aparece más tarde.
+    val dataStoreManager = koinInject<DataStoreManager>()
+    val scope = rememberCoroutineScope()
+    val offsetKey =
+        remember(lyricsData.lyrics.lines) {
+            "lyrics_offset_" +
+                lyricsData.lyrics.lines.orEmpty().joinToString("|") { it.startTimeMs + it.words }.hashCode()
+        }
+    val storedOffset by remember(offsetKey) { dataStoreManager.getString(offsetKey) }.collectAsState(initial = null)
+    val offsetMs = storedOffset?.toLongOrNull() ?: 0L
+
+    val romanizedByLine =
+        remember(lyricsData.lyrics.lines) {
+            lyricsData.lyrics.lines
+                .orEmpty()
+                .map { Romanizer.romanize(it.words.replace(RichSyncTag, "").trim()) }
+        }
+    val canRomanize = remember(romanizedByLine) { romanizedByLine.any { it != null } }
+    val romanizationSetting by remember { dataStoreManager.getString(ROMANIZATION_KEY) }.collectAsState(initial = null)
+    val romanize = romanizationSetting == "true"
+
+    var showShareDialog by remember(lyricsData.lyrics.lines) { mutableStateOf(false) }
+    val shareableLines =
+        remember(lyricsData.lyrics.lines) {
+            lyricsData.lyrics.lines
+                .orEmpty()
+                .map { it.words.replace(RichSyncTag, "").trim() }
+                .filter { it.isNotEmpty() && it != "♪" }
+        }
 
     val timedLineIndexes =
         remember(lyricsData.lyrics.lines) {
@@ -263,10 +306,10 @@ fun LyricsView(
                 }.sortedBy { it.startTimeMs }
         }
 
-    val currentLineIndex by remember(timedLineIndexes) {
+    val currentLineIndex by remember(timedLineIndexes, offsetMs) {
         derivedStateOf {
             val now = current.current
-            if (now <= 0L) -1 else timedLineIndexes.activeIndexAt(now)
+            if (now <= 0L) -1 else timedLineIndexes.activeIndexAt(now - offsetMs)
         }
     }
 
@@ -297,7 +340,7 @@ fun LyricsView(
             items(lyricsData.lyrics.lines?.size ?: 0, key = { it }) { index ->
                 val line = lyricsData.lyrics.lines?.getOrNull(index)
                 // Translated lyrics: synced -> precomputed map by line index, unsynced -> by index.
-                val translatedWords =
+                val translation =
                     if (lyricsData.lyrics.syncType == "LINE_SYNCED" || lyricsData.lyrics.syncType == "RICH_SYNCED") {
                         syncedTranslatedWordsByLineIndex[index]
                     } else {
@@ -307,6 +350,11 @@ fun LyricsView(
                             ?.getOrNull(index)
                             ?.words
                     }
+                // La romanización se muestra debajo de la línea original, junto a la traducción.
+                val translatedWords =
+                    listOfNotNull(romanizedByLine.getOrNull(index).takeIf { romanize }, translation)
+                        .joinToString("\n")
+                        .ifEmpty { null }
 
                 line?.words?.let { words ->
                     when {
@@ -322,12 +370,12 @@ fun LyricsView(
                                 RichSyncLyricsLineItem(
                                     parsedLine = parsedLine,
                                     translatedWords = translatedWords,
-                                    currentTimeMs = current.current,
+                                    currentTimeMs = current.current - offsetMs,
                                     isCurrent = index == currentLineIndex,
                                     modifier =
                                         Modifier
                                             .clickable {
-                                                onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
+                                                onLineClick(seekPercent(line.startTimeMs, offsetMs, timeLine.value.total))
                                             },
                                 )
                             } else {
@@ -340,7 +388,7 @@ fun LyricsView(
                                     modifier =
                                         Modifier
                                             .clickable {
-                                                onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
+                                                onLineClick(seekPercent(line.startTimeMs, offsetMs, timeLine.value.total))
                                             },
                                 )
                             }
@@ -356,7 +404,7 @@ fun LyricsView(
                                 modifier =
                                     Modifier
                                         .clickable(enabled = lyricsData.lyrics.syncType == "LINE_SYNCED") {
-                                            onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
+                                            onLineClick(seekPercent(line.startTimeMs, offsetMs, timeLine.value.total))
                                         },
                             )
                         }
@@ -364,8 +412,75 @@ fun LyricsView(
                 }
             }
         }
+
+        if (isSynced || canRomanize || shareableLines.isNotEmpty()) {
+            Row(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                fun saveOffset(value: Long) {
+                    scope.launch { dataStoreManager.putString(offsetKey, value.toString()) }
+                }
+                if (isSynced) {
+                    LyricsControl(stringResource(Res.string.lyrics_earlier)) { saveOffset(offsetMs - OFFSET_STEP_MS) }
+                    LyricsControl(formatOffset(offsetMs), enabled = offsetMs != 0L) { saveOffset(0L) }
+                    LyricsControl(stringResource(Res.string.lyrics_later)) { saveOffset(offsetMs + OFFSET_STEP_MS) }
+                }
+                if (canRomanize) {
+                    LyricsControl(if (romanize) "Aa ✓" else "Aa") {
+                        scope.launch { dataStoreManager.putString(ROMANIZATION_KEY, (!romanize).toString()) }
+                    }
+                }
+                if (shareableLines.isNotEmpty()) {
+                    LyricsControl(stringResource(Res.string.lyrics_share_image)) { showShareDialog = true }
+                }
+            }
+        }
+    }
+
+    if (showShareDialog) {
+        LyricsShareDialog(lines = shareableLines, songInfo = songInfo, onDismiss = { showShareDialog = false })
     }
 }
+
+@Composable
+private fun LyricsControl(
+    label: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Text(
+        text = label,
+        style = LocalAppTypography.current.bodySmall,
+        color = Color.White,
+        modifier =
+            Modifier
+                .clickable(enabled = enabled, onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+    )
+}
+
+private const val OFFSET_STEP_MS = 500L
+private const val ROMANIZATION_KEY = "lyrics_romanization"
+private val RichSyncTag = Regex("<[^>]*>")
+
+private fun formatOffset(ms: Long): String {
+    val sign = if (ms > 0) "+" else if (ms < 0) "-" else ""
+    val value = kotlin.math.abs(ms)
+    return "$sign${value / 1000}.${value % 1000 / 100} s"
+}
+
+private fun seekPercent(
+    startTimeMs: String,
+    offsetMs: Long,
+    totalMs: Long,
+): Float = (startTimeMs.toFloat() + offsetMs).coerceAtLeast(0f) * 100 / totalMs
 
 @Composable
 fun LyricsLineItem(
@@ -973,6 +1088,7 @@ fun FullscreenLyricsSheet(
                         if (it) {
                             screenDataState.lyricsData?.let { lyrics ->
                                 LyricsView(
+                                    songInfo = "${screenDataState.nowPlayingTitle} · ${screenDataState.artistName}",
                                     lyricsData = lyrics,
                                     timeLine = sharedViewModel.timeline,
                                     onLineClick = { f ->
@@ -1206,7 +1322,7 @@ fun FullscreenLyricsSheet(
                                             showControlButtons = true
                                         },
                                     ) {
-                                        Icon(imageVector = Icons.Outlined.Info, tint = Color.White, contentDescription = "")
+                                        Icon(imageVector = Icons.Outlined.Info, tint = Color.White, contentDescription = stringResource(Res.string.ui_more_info))
                                     }
                                     Row(
                                         Modifier.align(Alignment.CenterEnd),

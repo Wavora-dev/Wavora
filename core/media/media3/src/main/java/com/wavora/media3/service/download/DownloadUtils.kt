@@ -1,5 +1,6 @@
 package com.wavora.media3.service.download
 
+import com.wavora.media3.datasource.isDownloadedFrom
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.media3.common.util.UnstableApi
@@ -70,10 +71,14 @@ internal class DownloadUtils(
             val mediaId = dataSpec.key ?: error("No media id")
             Logger.w("Stream", mediaId)
             Logger.w("Stream", mediaId.startsWith(MERGING_DATA_TYPE.VIDEO).toString())
-            val length = if (dataSpec.length >= 0) dataSpec.length else 1
-            if (downloadCache.isCached(mediaId, dataSpec.position, length) || playerCache.isCached(mediaId, dataSpec.position, length)) {
+            if (downloadCache.isDownloadedFrom(mediaId, dataSpec.position, dataSpec.length) ||
+                playerCache.isDownloadedFrom(mediaId, dataSpec.position, dataSpec.length)
+            ) {
                 return@Factory dataSpec
             }
+            // Lo escuchado a medias puede ser de otra calidad que la de descarga: se descarta
+            // al empezar, para no mezclar dos formatos en un mismo archivo.
+            if (dataSpec.position == 0L) playerCache.removeResource(mediaId)
             var dataSpecReturn: DataSpec = dataSpec
             runBlocking(Dispatchers.IO) {
                 if (mediaId.contains(MERGING_DATA_TYPE.VIDEO)) {
@@ -320,6 +325,13 @@ internal class DownloadUtils(
                     download: Download,
                     finalException: Exception?,
                 ) {
+                    if (download.state == Download.STATE_FAILED) {
+                        Logger.e(
+                            "Download",
+                            "Falló ${download.request.id} (motivo ${download.failureReason}): " +
+                                finalException?.stackTraceToString(),
+                        )
+                    }
                     download.request.id.let { id ->
                         var isVideo = false
                         val songId =

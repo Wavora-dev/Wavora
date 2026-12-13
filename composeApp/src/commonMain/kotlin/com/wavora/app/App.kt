@@ -1,5 +1,10 @@
 package com.wavora.app
 
+import com.wavora.app.ui.component.DesktopLibrarySidebar
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.wavora.app.Platform
+import com.wavora.app.getPlatform
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -505,6 +510,11 @@ fun App(
                                 navController = navController,
                             ) { klass ->
                                 viewModel.reloadDestination(klass)
+                            }
+                            val windowWidth =
+                                with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+                            if (getPlatform() == Platform.Desktop && windowWidth >= 1100.dp) {
+                                DesktopLibrarySidebar(navController)
                             }
                         }
                         Box(

@@ -1,5 +1,6 @@
 package com.wavora.app.ui.component
 
+import wavora.composeapp.generated.resources.local_mix
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,7 @@ fun OfflineErrorState(
     contentPadding: PaddingValues = PaddingValues(),
     onRetry: () -> Unit,
     onOpenDownloaded: () -> Unit,
+    onOpenLocalMix: (() -> Unit)? = null,
 ) {
     Box(
         modifier = modifier
@@ -121,6 +123,11 @@ fun OfflineErrorState(
                     text = stringResource(Res.string.listen_to_downloaded),
                     color = Color.White,
                 )
+            }
+            if (onOpenLocalMix != null) {
+                TextButton(onClick = onOpenLocalMix, modifier = Modifier.fillMaxWidth()) {
+                    Text(text = stringResource(Res.string.local_mix), color = Color.White)
+                }
             }
         }
     }

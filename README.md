@@ -54,6 +54,14 @@ Wavora's goal isn't to be "yet another YouTube Music wrapper." It exists to push
 
 ## Features
 
+### 🆕 Recently added
+- **Listen together** — create a room or join one with a code; the host controls playback for everyone. Uses the free community server shared with Metrolist and SimpMusic (third-party, no uptime guarantee)
+- **Playlist import** — from an Exportify CSV (Spotify) or a pasted "Artist - Title" list
+- **Lyrics** — per-lyric sync offset, romanization (Korean, Japanese kana, Cyrillic, Greek) and sharing selected lines as an image
+- **Desktop** — right-click menu on songs, Space to play/pause and arrow keys to change track, playlist sidebar in wide windows, audio output selection
+- **Settings search**, a Local Mix shortcut on the offline screen, more translated strings and button descriptions
+- **Playback fixes** — fix for Android pausing when a crossfade finishes; partially downloaded songs are no longer treated as complete
+
 ### 🎵 Playback
 - Stream any song, album, playlist, or podcast from YouTube Music
 - Background playback with a persistent media-session notification (Android) and system tray (Desktop)
@@ -506,6 +514,14 @@ El objetivo de Wavora no es ser "otro wrapper más de YouTube Music". Existe par
 - **Una base de código que se sigue endureciendo activamente**, no solo se le agregan funciones: fugas de memoria, condiciones de carrera, acceso a la base de datos desde el hilo principal, y el rendimiento de arranque fueron encontrados y corregidos de forma sistemática (ver [Novedades respecto a SimpMusic](#novedades-respecto-a-simpmusic)).
 
 ## Funcionalidades
+
+### 🆕 Agregado recientemente
+- **Escuchar juntos** — creá una sala o unite con un código; el anfitrión controla la reproducción de todos. Usa el servidor comunitario gratuito que comparten Metrolist y SimpMusic (de terceros, sin garantía de disponibilidad)
+- **Importar playlists** — desde un CSV de Exportify (Spotify) o una lista pegada "Artista - Título"
+- **Letras** — ajuste de sincronización por letra, romanización (coreano, kana japonés, cirílico, griego) y compartir versos como imagen
+- **Escritorio** — menú con clic derecho en canciones, Espacio para pausar y flechas para cambiar de tema, barra lateral de playlists en ventanas anchas, elección de salida de audio
+- **Buscador en Ajustes**, acceso al Mix local en la pantalla sin conexión, más textos traducidos y botones con descripción
+- **Arreglos de reproducción** — corrección para la pausa en Android al terminar un crossfade; las canciones descargadas a medias ya no se tratan como completas
 
 ### 🎵 Reproducción
 - Reproducí cualquier canción, álbum, playlist o podcast de YouTube Music
