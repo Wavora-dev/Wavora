@@ -116,6 +116,7 @@ import com.wavora.app.ui.component.CenterLoadingBox
 import com.wavora.app.ui.component.EndOfPage
 import com.wavora.app.ui.component.RippleIconButton
 import com.wavora.app.expect.ui.PlatformPerformanceSettings
+import com.wavora.app.ui.component.ReportProblemDialog
 import com.wavora.app.ui.component.SettingItem
 import com.wavora.app.ui.navigation.destination.home.CreditDestination
 import com.wavora.app.ui.navigation.destination.home.EqualizerDestination
@@ -307,6 +308,8 @@ import wavora.composeapp.generated.resources.proxy_type
 import wavora.composeapp.generated.resources.proxy_username
 import wavora.composeapp.generated.resources.proxy_username_message
 import wavora.composeapp.generated.resources.quality
+import wavora.composeapp.generated.resources.report_problem_subtitle
+import wavora.composeapp.generated.resources.report_problem_title
 import wavora.composeapp.generated.resources.restore_your_data
 import wavora.composeapp.generated.resources.restore_your_saved_data
 import wavora.composeapp.generated.resources.rich_presence_info
@@ -581,6 +584,9 @@ fun SettingScreen(
         mutableStateOf(false)
     }
     var showThirdPartyLibraries by rememberSaveable {
+        mutableStateOf(false)
+    }
+    var showReportProblem by rememberSaveable {
         mutableStateOf(false)
     }
 
@@ -2213,12 +2219,16 @@ fun SettingScreen(
                         showThirdPartyLibraries = true
                     },
                 )
-                // El botón de "Share diagnostic logs" que estaba acá se sacó
-                // a pedido: era solo para pedirle evidencia a un usuario real
-                // frente a un bug puntual durante testing, no para que lo vea
-                // todo el mundo en producción. La lógica de AuditFileLogWriter
-                // y shareLogs() queda intacta por si se necesita reactivar
-                // este botón más adelante (por ej. detrás de un flag de debug).
+                // "Report a problem": opens a pre-filled GitHub issue and prepares a sanitized copy of the
+                // diagnostic log (shareLogs) to attach to it. The old standalone "Share diagnostic logs"
+                // button stays out; this flow is the supported way to send a log.
+                SettingItem(
+                    title = stringResource(Res.string.report_problem_title),
+                    subtitle = stringResource(Res.string.report_problem_subtitle),
+                    onClick = {
+                        showReportProblem = true
+                    },
+                )
             }
         }
         item(key = "end") {
@@ -2612,6 +2622,10 @@ fun SettingScreen(
                 }
             },
         )
+    }
+
+    if (showReportProblem) {
+        ReportProblemDialog(onDismiss = { showReportProblem = false })
     }
 
     if (showThirdPartyLibraries) {

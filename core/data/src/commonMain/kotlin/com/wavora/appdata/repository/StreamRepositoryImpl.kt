@@ -26,6 +26,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Upper bound for the optional Tidal (AutoMix) metadata lookup in the playback path. */
+private const val TIDAL_LOOKUP_TIMEOUT_MS = 5_000L
 
 internal class StreamRepositoryImpl(
     private val localDataSource: LocalDataSource,
@@ -197,11 +201,18 @@ internal class StreamRepositoryImpl(
                     Logger.d("Stream", "expireInSeconds ${response.streamingData?.expiresInSeconds}")
                     Logger.w("Stream", "expired at ${now().plusSeconds(response.streamingData?.expiresInSeconds?.toLong() ?: 0L)}")
                     val durationSecond = response.videoDetails?.lengthSeconds?.toIntOrNull()
-                    // AutoMix metadata from Tidal official API
-                    var tidalBpm: Int? = null
-                    var tidalMusicKey: String? = null
-                    var tidalKeyScale: String? = null
-                    if (!isVideo && durationSecond != null && data.third == MediaType.Song) {
+                    // AutoMix metadata from Tidal. What an earlier lookup found is kept: it is never asked
+                    // for again and never wiped by a failed lookup (a 429 used to do that on every
+                    // re-resolution). Asked only while AutoMix (crossfade on Auto) is on, the one
+                    // feature that uses it, so Tidal can never delay a normal playback.
+                    val stored = if (isVideo) null else localDataSource.getNewFormat(videoId)
+                    var tidalBpm: Int? = stored?.bpm
+                    var tidalMusicKey: String? = stored?.musicKey
+                    var tidalKeyScale: String? = stored?.keyScale
+                    val autoMixOn =
+                        dataStoreManager.crossfadeEnabled.first() == DataStoreManager.TRUE &&
+                            dataStoreManager.crossfadeDuration.first() == DataStoreManager.CROSSFADE_DURATION_AUTO
+                    if (tidalBpm == null && autoMixOn && !isVideo && durationSecond != null && data.third == MediaType.Song) {
                         val title = response.videoDetails?.title ?: ""
                         val author = response.videoDetails?.author ?: ""
                         val q =
@@ -217,16 +228,21 @@ internal class StreamRepositoryImpl(
                                 .replace(".", " ")
                                 .replace("  ", " ")
                         Logger.d("Stream", "Search Tidal metadata for: $q")
-                        youTube
-                            .searchTidalMetadata(q, durationSecond)
-                            .onSuccess { metadata ->
-                                Logger.w("Stream", "Tidal metadata: $metadata")
-                                tidalBpm = metadata.bpm
-                                tidalMusicKey = metadata.musicKey
-                                tidalKeyScale = metadata.keyScale
-                            }.onFailure {
-                                Logger.e("Stream", "Tidal metadata error: ${it.message}", it)
-                            }
+                        // Hard cap: a slow or unreachable Tidal must never hold up the stream URL.
+                        val lookup = withTimeoutOrNull(TIDAL_LOOKUP_TIMEOUT_MS) { youTube.searchTidalMetadata(q, durationSecond) }
+                        if (lookup == null) {
+                            Logger.w("Stream", "Tidal metadata lookup timed out; continuing without it")
+                        } else {
+                            lookup
+                                .onSuccess { metadata ->
+                                    Logger.d("Stream", "Tidal metadata: $metadata")
+                                    tidalBpm = metadata.bpm
+                                    tidalMusicKey = metadata.musicKey
+                                    tidalKeyScale = metadata.keyScale
+                                }.onFailure {
+                                    Logger.e("Stream", "Tidal metadata error: ${it.message}", it)
+                                }
+                        }
                     }
                     insertNewFormat(
                         NewFormatEntity(

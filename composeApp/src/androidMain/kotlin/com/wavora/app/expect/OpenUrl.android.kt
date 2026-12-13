@@ -40,11 +40,20 @@ actual fun shareLogs(): Boolean {
     if (logFile == null || !logFile.exists() || logFile.length() == 0L) return false
 
     return try {
+        // The log is shared as a sanitized COPY (cookies, tokens, stream links, emails, IPs and user names
+        // removed), because it usually ends up attached to a public GitHub issue. Only the tail is kept so
+        // the file stays small enough to attach. cacheDir is covered by <cache-path> in provider_paths.xml.
+        val shareFile = java.io.File(context.cacheDir, "report/wavora-diagnostic-log.txt")
+        shareFile.parentFile?.mkdirs()
+        shareFile.writeText(
+            com.wavora.app.report.LogSanitizer
+                .sanitizeForSharing(readLogTail(logFile)),
+        )
         val uri =
             androidx.core.content.FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.FileProvider",
-                logFile,
+                shareFile,
             )
         val shareIntent =
             Intent(Intent.ACTION_SEND).apply {
@@ -62,3 +71,18 @@ actual fun shareLogs(): Boolean {
         false
     }
 }
+
+/** Last [maxBytes] of the log (dropping the cut first line); the most recent lines are the useful ones. */
+private fun readLogTail(
+    file: java.io.File,
+    maxBytes: Long = 2L * 1024 * 1024,
+): String =
+    java.io.RandomAccessFile(file, "r").use { raf ->
+        val length = raf.length()
+        val start = maxOf(0L, length - maxBytes)
+        raf.seek(start)
+        val buffer = ByteArray((length - start).toInt())
+        raf.readFully(buffer)
+        val text = String(buffer, Charsets.UTF_8)
+        if (start > 0) text.substringAfter('\n', text) else text
+    }

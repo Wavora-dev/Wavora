@@ -90,6 +90,9 @@ kotlin {
 
                 implementation(libs.ksoup.html)
                 implementation(libs.ksoup.entities)
+
+                // On-device solver for YouTube signature / n-parameter challenges (see cipher/).
+                implementation(libs.quickjs)
             }
         }
 

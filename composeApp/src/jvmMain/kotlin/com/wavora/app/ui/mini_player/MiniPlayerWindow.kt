@@ -1,6 +1,7 @@
 package com.wavora.app.ui.mini_player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +19,8 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import com.wavora.logger.Logger
+import com.wavora.app.input.KeyboardShortcuts
+import com.wavora.app.render.WindowGeometry
 import com.wavora.app.viewModel.SharedViewModel
 import com.wavora.app.viewModel.UIEvent
 import org.jetbrains.compose.resources.painterResource
@@ -37,7 +40,8 @@ import java.util.prefs.Preferences
  * - Shares player state with main window
  * - Close-safe (doesn't close main app)
  * - Remembers window position
- * - Keyboard shortcuts (Space: play/pause, Arrow keys: prev/next)
+ * - Keyboard shortcuts (Space: play/pause, Arrow keys: prev/next), plus the
+ *   configurable shortcuts from Settings (see input/KeyboardShortcuts.kt)
  */
 @Composable
 fun MiniPlayerWindow(
@@ -64,7 +68,19 @@ fun MiniPlayerWindow(
                     if (savedX.isNaN() || savedY.isNaN()) {
                         WindowPosition(Alignment.BottomEnd)
                     } else {
-                        WindowPosition(savedX.coerceAtLeast(0f).dp, savedY.coerceAtLeast(0f).dp)
+                        // v2.3.2: antes se forzaba a >= 0 (rompía monitores a la izquierda
+                        // del principal) y no se validaba contra los monitores conectados:
+                        // si se desenchufaba el monitor donde estaba, quedaba fuera de pantalla.
+                        val restored =
+                            WindowGeometry.restorePosition(
+                                java.awt.Point(savedX.toInt(), savedY.toInt()),
+                                DpSize(savedWidth.dp, savedHeight.dp),
+                            )
+                        if (restored == null) {
+                            WindowPosition(Alignment.BottomEnd)
+                        } else {
+                            WindowPosition(restored.x.dp, restored.y.dp)
+                        }
                     },
                 size = DpSize(savedWidth.coerceAtLeast(0f).dp, savedHeight.coerceAtLeast(0f).dp),
             ),
@@ -121,13 +137,18 @@ fun MiniPlayerWindow(
             }
         },
     ) {
-        // Set minimum size at AWT level to prevent flickering
+        // Set minimum size at AWT level to prevent flickering.
+        // v2.3.2: sin multiplicar por la escala de Windows. El tamaño de la ventana
+        // (y el mínimo de AWT) están en las mismas unidades que los dp; multiplicar
+        // dejaba el mínimo en 630x120 con escala 150 % en vez de 420x80.
         LaunchedEffect(Unit) {
-            (window as? java.awt.Window)?.minimumSize =
-                Dimension(
-                    (minWidth * window.graphicsConfiguration.defaultTransform.scaleX).toInt(),
-                    (minHeight * window.graphicsConfiguration.defaultTransform.scaleY).toInt(),
-                )
+            (window as? java.awt.Window)?.minimumSize = Dimension(minWidth.toInt(), minHeight.toInt())
+        }
+
+        // Los atajos configurables (Ajustes › Atajos de teclado) también valen con el mini reproductor al frente.
+        DisposableEffect(window) {
+            KeyboardShortcuts.registerMiniPlayer(window)
+            onDispose { KeyboardShortcuts.unregisterMiniPlayer(window) }
         }
 
         MiniPlayerRoot(

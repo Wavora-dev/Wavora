@@ -2,6 +2,7 @@ package com.wavora.app.render
 
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
+import com.wavora.app.BuildKonfig
 import com.wavora.logger.Logger
 import java.lang.management.ManagementFactory
 import java.util.prefs.Preferences
@@ -36,6 +37,19 @@ import java.util.prefs.Preferences
  * diálogo nativo (Swing, visible aunque Compose no pinte) y el siguiente
  * arranque ya es en software.
  *
+ * v2.3.2 - un fallo detectado ya no bloquea la aceleración para siempre:
+ *  - El bloqueo recuerda con qué versión de Wavora y con qué placa/driver se
+ *    produjo; si cualquiera de los dos cambia, la aceleración se vuelve a
+ *    probar sola (un falso positivo se corrige con la próxima actualización).
+ *    Los bloqueos guardados por versiones anteriores, que no tienen ese
+ *    registro, se reintentan una vez.
+ *  - Cerrar Wavora de forma normal antes de confirmar la ventana ya no cuenta
+ *    como "el arranque anterior falló" (ver [onCleanExit]); solo cuenta que el
+ *    proceso muera (cuelgue, crash, tarea finalizada).
+ *  - La decisión se toma DESPUÉS de la guarda de instancia única: abrir Wavora
+ *    una segunda vez mientras la primera todavía se estaba verificando hacía
+ *    que la segunda marcara un fallo que no existía.
+ *
  * Todo se guarda en java.util.prefs (registro del usuario), que se puede leer
  * antes de Koin/DataStore, justo cuando hace falta.
  *
@@ -50,6 +64,8 @@ object RenderConfig {
     private const val KEY_HW_BLOCKED = "hardwareBlocked"
     private const val KEY_BLOCK_REASON = "blockReason"
     private const val KEY_LAST_API = "lastApi"
+    private const val KEY_BLOCKED_VERSION = "blockedVersion"
+    private const val KEY_BLOCKED_GPU = "blockedGpu"
 
     enum class Mode { AUTO, HARDWARE, SOFTWARE }
 
@@ -147,6 +163,10 @@ object RenderConfig {
                 prefs.putBoolean(KEY_PROBE_PENDING, true)
                 prefs.flush()
             }
+            // Un cierre normal (salir desde la bandeja, apagar la PC, etc.) NO es
+            // un fallo: la JVM corre este hook al terminar ordenadamente, y no lo
+            // corre si el proceso muere por un cuelgue, un crash o "finalizar tarea".
+            runCatching { Runtime.getRuntime().addShutdownHook(Thread({ onCleanExit() }, "Wavora-RenderProbeCleanup")) }
         }
         Logger.w(TAG, "Render: $apiProperty - ${decision.reason} (modo=${mode.name}, equipo=${machine})")
         return decision
@@ -177,7 +197,14 @@ object RenderConfig {
     }
 
     private fun autoDecision(info: MachineInfo): Decision {
-        if (hardwareBlocked) return Decision(Api.SOFTWARE, "aceleración desactivada antes: ${blockReason ?: "falló"}")
+        if (hardwareBlocked) {
+            if (!blockIsStale(info)) {
+                return Decision(Api.SOFTWARE, "aceleración desactivada antes: ${blockReason ?: "falló"}")
+            }
+            // Cambió la versión de Wavora o la placa de video desde el fallo: se vuelve a probar.
+            Logger.w(TAG, "Se reintenta la aceleración por hardware (cambió la versión o la placa de video desde el último fallo)")
+            clearBlock()
+        }
         if (info.remoteSession) return Decision(Api.SOFTWARE, "sesión de escritorio remoto")
         val realGpus = info.gpus.filterNot { it.isVirtualOrBasic }
         if (realGpus.isEmpty()) return Decision(Api.SOFTWARE, "no hay placa de video con driver")
@@ -213,10 +240,48 @@ object RenderConfig {
         Logger.e(TAG, "Aceleración por hardware desactivada: $reason")
     }
 
+    /**
+     * Cierre ordenado de la app: si todavía faltaba confirmar la aceleración,
+     * no se deja la marca de "arranque sin confirmar" (cerrar no es fallar).
+     */
+    fun onCleanExit() {
+        if (!awaitingConfirmation) return
+        runCatching {
+            prefs.putBoolean(KEY_PROBE_PENDING, false)
+            prefs.flush()
+        }
+    }
+
     private fun markBlocked(reason: String) {
         prefs.putBoolean(KEY_HW_BLOCKED, true)
         prefs.put(KEY_BLOCK_REASON, reason)
+        prefs.put(KEY_BLOCKED_VERSION, currentVersion())
+        machine?.let { prefs.put(KEY_BLOCKED_GPU, gpuSignature(it)) }
     }
+
+    private fun clearBlock() {
+        runCatching {
+            prefs.putBoolean(KEY_HW_BLOCKED, false)
+            prefs.remove(KEY_BLOCK_REASON)
+            prefs.remove(KEY_BLOCKED_VERSION)
+            prefs.remove(KEY_BLOCKED_GPU)
+            prefs.flush()
+        }
+    }
+
+    /** true si el bloqueo es de otra versión de Wavora, de otra placa/driver o de una versión que no lo registraba. */
+    private fun blockIsStale(info: MachineInfo): Boolean {
+        val storedVersion = runCatching { prefs.get(KEY_BLOCKED_VERSION, null) }.getOrNull()
+        val storedGpu = runCatching { prefs.get(KEY_BLOCKED_GPU, null) }.getOrNull()
+        return storedVersion != currentVersion() || storedGpu != gpuSignature(info)
+    }
+
+    private fun currentVersion(): String = runCatching { BuildKonfig.versionName }.getOrDefault("")
+
+    private fun gpuSignature(info: MachineInfo): String =
+        info.gpus
+            .filterNot { it.isVirtualOrBasic }
+            .joinToString("|") { "${it.name}:${it.driverYear}" }
 
     fun clearNotice() {
         fallbackNotice = null

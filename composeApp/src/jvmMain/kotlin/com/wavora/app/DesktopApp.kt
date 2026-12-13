@@ -198,7 +198,8 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
         // v2.3: ya no se fuerza SOFTWARE para todos. RenderConfig decide
         // (ajuste del usuario, historial de fallos y placa de video) y setea
         // skiko.renderApi en DIRECT3D o SOFTWARE. Ante cualquier duda: SOFTWARE.
-        com.wavora.app.render.RenderConfig.decideAndApply(args)
+        // v2.3.2: esa decisión se toma más abajo, DESPUÉS de la guarda de instancia
+        // única (ver decideAndApply más adelante).
     } else {
         System.setProperty("compose.layers.type", "COMPONENT")
     }
@@ -236,6 +237,15 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
         // then exit. Nothing has touched the DataStore file yet.
         deepLinkArg?.let { DesktopDeepLinkHandler.writePendingUri(it) }
         return
+    }
+
+    // v2.3.2: la decisión de render va acá y no antes de la guarda. Una segunda
+    // instancia (doble clic, inicio automático + acceso directo) la evaluaba
+    // mientras la primera todavía estaba "en prueba" y marcaba un fallo de
+    // aceleración que no existía. Sigue siendo antes de crear cualquier ventana
+    // (nada de arriba usa Skia), que es lo único que importa para skiko.renderApi.
+    if (isWindows) {
+        com.wavora.app.render.RenderConfig.decideAndApply(args)
     }
 
     // First instance only: deliver our own deep link (non-macOS passes URI via args).
@@ -448,6 +458,9 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
 /** Intentos (cada ~1,5 s) para verificar que la ventana se ve con Direct3D. */
 private const val RENDER_CHECK_MAX_ATTEMPTS = 20
 
+/** Lecturas seguidas sin ver la app para dar la aceleración por fallida. */
+private const val RENDER_CHECK_CONFIRMED_FAILURES = 3
+
 /** Ejecuta la acción de un atajo de teclado (ver input/KeyboardShortcuts.kt). */
 private fun runShortcut(
     action: com.wavora.app.input.KeyboardShortcuts.Action,
@@ -490,47 +503,6 @@ private const val STARTUP_RETRY_MAX_ATTEMPTS = 3
 private const val STARTUP_RETRY_DELAY_MS = 1500L
 
 /**
- * Calcula la posición para que una ventana de [windowSize] quede centrada en
- * el monitor donde el usuario realmente abrió la aplicación — no en un
- * "monitor por defecto" fijo, y no simplemente centrada respecto de sí misma.
- * Se usa la posición actual del mouse para determinar el `GraphicsDevice`
- * activo (igual que hacen los launchers tipo Spotify/Discord), con fallback
- * al monitor por defecto si por algún motivo no se puede leer el puntero.
- */
-private fun centeredOnActiveScreen(windowSize: DpSize): androidx.compose.ui.window.WindowPosition {
-    return try {
-        val ge = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
-        val pointerLocation = java.awt.MouseInfo.getPointerInfo()?.location
-        val targetDevice =
-            if (pointerLocation != null) {
-                ge.screenDevices.firstOrNull { device ->
-                    device.defaultConfiguration.bounds.contains(pointerLocation)
-                } ?: ge.defaultScreenDevice
-            } else {
-                ge.defaultScreenDevice
-            }
-        val bounds = targetDevice.defaultConfiguration.bounds
-        // bounds están en px físicos de AWT; convertimos el tamaño de la ventana
-        // (dp) a la misma unidad usando el scale factor de esa pantalla, para que
-        // el centrado sea exacto también en monitores con distinto DPI.
-        val scale = targetDevice.defaultConfiguration.defaultTransform.scaleX
-        val windowWidthPx = (windowSize.width.value * scale).toInt()
-        val windowHeightPx = (windowSize.height.value * scale).toInt()
-        val centerX = bounds.x + (bounds.width - windowWidthPx) / 2
-        val centerY = bounds.y + (bounds.height - windowHeightPx) / 2
-        androidx.compose.ui.window.WindowPosition(
-            x = (centerX / scale).toFloat().dp,
-            y = (centerY / scale).toFloat().dp,
-        )
-    } catch (e: Throwable) {
-        // Si por lo que sea no se puede leer la config gráfica (headless, etc.),
-        // dejamos que el SO decida en vez de crashear el arranque.
-        Logger.e(TAG, "No se pudo centrar la ventana en el monitor activo: ${e.message}", e)
-        androidx.compose.ui.window.WindowPosition.PlatformDefault
-    }
-}
-
-/**
  * Ventana principal + splash + tray + mini player.
  *
  * Mientras [appReady] es null la ventana ya existe (con su tamaño/posición
@@ -554,10 +526,20 @@ private fun androidx.compose.ui.window.ApplicationScope.WavoraMainWindow(
     val windowPrefs = remember { java.util.prefs.Preferences.userRoot().node("Wavora/MainWindow") }
     val windowState =
         remember {
-            val size =
-                DpSize(
-                    windowPrefs.getFloat("width", 1280f).dp,
-                    windowPrefs.getFloat("height", 780f).dp,
+            // v2.3.2: el tamaño y la posición se calculan dentro del área útil del
+            // monitor (ver render/WindowGeometry.kt). Antes la ventana arrancaba
+            // siempre en 1280x780 aunque la pantalla fuera más chica en dp (p. ej.
+            // 1920x1080 con escala 150 % = 1280x720) y salía cortada.
+            val savedWidth = windowPrefs.getFloat("width", Float.NaN)
+            val savedHeight = windowPrefs.getFloat("height", Float.NaN)
+            val hasSavedSize = savedWidth.isFinite() && savedHeight.isFinite() && savedWidth > 0f && savedHeight > 0f
+            val savedX = windowPrefs.getInt("x", Int.MIN_VALUE)
+            val savedY = windowPrefs.getInt("y", Int.MIN_VALUE)
+            val placement =
+                com.wavora.app.render.WindowGeometry.initialPlacement(
+                    savedSize = if (hasSavedSize) DpSize(savedWidth.dp, savedHeight.dp) else null,
+                    savedPosition =
+                        if (savedX != Int.MIN_VALUE && savedY != Int.MIN_VALUE) java.awt.Point(savedX, savedY) else null,
                 )
             val wasMaximized = windowPrefs.getBoolean("maximized", false)
             androidx.compose.ui.window.WindowState(
@@ -567,9 +549,8 @@ private fun androidx.compose.ui.window.ApplicationScope.WavoraMainWindow(
                     } else {
                         androidx.compose.ui.window.WindowPlacement.Floating
                     },
-                // FIX: antes x/y se leían pero nunca se usaban.
-                position = restoredWindowPosition(windowPrefs, size) ?: centeredOnActiveScreen(size),
-                size = size,
+                position = androidx.compose.ui.window.WindowPosition(placement.x.dp, placement.y.dp),
+                size = placement.size,
             )
         }
     val awtWindowRef = remember { java.util.concurrent.atomic.AtomicReference<java.awt.Window?>(null) }
@@ -614,7 +595,9 @@ private fun androidx.compose.ui.window.ApplicationScope.WavoraMainWindow(
     // Cierre ordenado (bandeja, reinicio por ajustes, diálogo de modo compatible).
     fun quitApp() {
         saveWindowPrefs()
+        com.wavora.app.render.RenderConfig.onCleanExit()
         com.wavora.app.input.GlobalMediaKeys.stop()
+        com.wavora.app.input.GlobalShortcuts.stop()
         appReady?.mediaPlayerHandler?.release()
         exitApplication()
     }
@@ -727,6 +710,21 @@ private fun androidx.compose.ui.window.ApplicationScope.WavoraMainWindow(
     ) {
         androidx.compose.runtime.SideEffect { awtWindowRef.set(window) }
 
+        // Ventana sin bordes: al maximizarla Windows se pasa del monitor o tapa la
+        // barra de tareas si no se le dice el área útil. Se fija ahora y cada vez
+        // que la ventana se mueve (por si cambia de monitor).
+        androidx.compose.runtime.DisposableEffect(window) {
+            val listener =
+                object : java.awt.event.ComponentAdapter() {
+                    override fun componentMoved(e: java.awt.event.ComponentEvent?) {
+                        com.wavora.app.render.WindowGeometry.updateMaximizedBounds(window)
+                    }
+                }
+            window.addComponentListener(listener)
+            com.wavora.app.render.WindowGeometry.updateMaximizedBounds(window)
+            onDispose { window.removeComponentListener(listener) }
+        }
+
         // Atajos de teclado configurables (v2.3.1). Se escuchan a nivel AWT: el
         // onKeyEvent de Compose solo recibe teclas si algo de la UI tiene foco,
         // y por eso en la v2.3.0 no andaban. Ver input/KeyboardShortcuts.kt.
@@ -760,6 +758,14 @@ private fun androidx.compose.ui.window.ApplicationScope.WavoraMainWindow(
         }
         val splashGone by remember { androidx.compose.runtime.derivedStateOf { reveal.value >= 1f } }
 
+        // Medición de la ventana ya abierta (queda en el log) y corrección si se
+        // pasa del monitor. Ver render/WindowGeometry.kt.
+        LaunchedEffect(splashGone) {
+            if (!splashGone) return@LaunchedEffect
+            kotlinx.coroutines.delay(400L)
+            com.wavora.app.render.WindowGeometry.verifyAndFix(window, windowState)
+        }
+
         // Verificación de la aceleración por hardware (solo si este arranque usa
         // Direct3D): ¿la ventana realmente se ve? Ver render/WindowRenderCheck.kt.
         LaunchedEffect(splashGone) {
@@ -777,13 +783,13 @@ private fun androidx.compose.ui.window.ApplicationScope.WavoraMainWindow(
                 }
                 if (result == false) {
                     failures++
-                    // Dos lecturas seguidas sin ver la app = falla real, no un parpadeo.
-                    if (failures >= 2) break
+                    // Tres lecturas seguidas (separadas ~1,5 s) sin ver la app = falla real, no un parpadeo.
+                    if (failures >= RENDER_CHECK_CONFIRMED_FAILURES) break
                 } else {
                     failures = 0
                 }
             }
-            if (failures >= 2) {
+            if (failures >= RENDER_CHECK_CONFIRMED_FAILURES) {
                 com.wavora.app.render.RenderConfig.reportHardwareFailure("la ventana no se veía (pantalla en blanco)")
                 com.wavora.app.render.WindowRenderCheck.showFallbackDialog {
                     com.wavora.app.render.AppRestart.exitHandler?.invoke()
@@ -965,34 +971,6 @@ private class RevealShape(
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(r),
             ),
         )
-    }
-}
-
-/**
- * Posición guardada de la ventana, solo si sigue cayendo en algún monitor
- * conectado (si desenchufaste el segundo monitor, no abrimos la ventana fuera
- * de la pantalla: devolvemos null y se centra en el monitor activo).
- */
-private fun restoredWindowPosition(
-    prefs: java.util.prefs.Preferences,
-    size: DpSize,
-): androidx.compose.ui.window.WindowPosition? {
-    val x = prefs.getInt("x", Int.MIN_VALUE)
-    val y = prefs.getInt("y", Int.MIN_VALUE)
-    if (x == Int.MIN_VALUE || y == Int.MIN_VALUE) return null
-    return try {
-        val rect = java.awt.Rectangle(x, y, size.width.value.toInt(), size.height.value.toInt())
-        val onScreen =
-            java.awt.GraphicsEnvironment
-                .getLocalGraphicsEnvironment()
-                .screenDevices
-                .any { device ->
-                    val visible = device.defaultConfiguration.bounds.intersection(rect)
-                    !visible.isEmpty && visible.width >= 120 && visible.height >= 60
-                }
-        if (onScreen) androidx.compose.ui.window.WindowPosition(x.dp, y.dp) else null
-    } catch (e: Throwable) {
-        null
     }
 }
 

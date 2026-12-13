@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.wavora.app.diagnostics.DiagnosticsConfig
 import com.wavora.app.input.GlobalMediaKeys
+import com.wavora.app.input.GlobalShortcuts
 import com.wavora.app.input.KeyboardShortcuts
 import com.wavora.app.render.AppRestart
 import com.wavora.app.render.RenderConfig
@@ -49,7 +50,7 @@ import wavora.composeapp.generated.resources.hw_accel_pending_restart
 import wavora.composeapp.generated.resources.hw_accel_restart_now
 import wavora.composeapp.generated.resources.hw_accel_subtitle
 import wavora.composeapp.generated.resources.hw_accel_title
-import wavora.composeapp.generated.resources.keyboard_shortcuts_desc
+import wavora.composeapp.generated.resources.keyboard_shortcuts_desc_v2
 import wavora.composeapp.generated.resources.keyboard_shortcuts_title
 import wavora.composeapp.generated.resources.media_keys_desc
 import wavora.composeapp.generated.resources.media_keys_title
@@ -63,14 +64,21 @@ import wavora.composeapp.generated.resources.shortcut_action_volume_down
 import wavora.composeapp.generated.resources.shortcut_action_volume_up
 import wavora.composeapp.generated.resources.shortcut_change
 import wavora.composeapp.generated.resources.shortcut_done
+import wavora.composeapp.generated.resources.shortcut_global_key_unsupported
+import wavora.composeapp.generated.resources.shortcut_global_reserved
 import wavora.composeapp.generated.resources.shortcut_needs_modifier
+import wavora.composeapp.generated.resources.shortcut_needs_modifier_global
 import wavora.composeapp.generated.resources.shortcut_none
 import wavora.composeapp.generated.resources.shortcut_press_keys
 import wavora.composeapp.generated.resources.shortcut_remove
 import wavora.composeapp.generated.resources.shortcut_restore_defaults
+import wavora.composeapp.generated.resources.shortcut_status_invalid
+import wavora.composeapp.generated.resources.shortcut_status_taken
 import wavora.composeapp.generated.resources.shortcuts_disabled_summary
 import wavora.composeapp.generated.resources.shortcuts_enabled
-import wavora.composeapp.generated.resources.shortcuts_hint
+import wavora.composeapp.generated.resources.shortcuts_global_desc
+import wavora.composeapp.generated.resources.shortcuts_global_title
+import wavora.composeapp.generated.resources.shortcuts_hint_v2
 
 @Composable
 actual fun PlatformPerformanceSettings() {
@@ -141,7 +149,7 @@ actual fun PlatformPerformanceSettings() {
             title = stringResource(Res.string.keyboard_shortcuts_title),
             subtitle =
                 if (shortcutsEnabled) {
-                    stringResource(Res.string.keyboard_shortcuts_desc)
+                    stringResource(Res.string.keyboard_shortcuts_desc_v2)
                 } else {
                     stringResource(Res.string.shortcuts_disabled_summary)
                 },
@@ -242,6 +250,8 @@ private fun ShortcutsDialog(onDismiss: () -> Unit) {
     val bindings by KeyboardShortcuts.bindings.collectAsState()
     val capturing by KeyboardShortcuts.capturing.collectAsState()
     val captureError by KeyboardShortcuts.captureError.collectAsState()
+    val globalMode by KeyboardShortcuts.globalMode.collectAsState()
+    val globalStatus by GlobalShortcuts.status.collectAsState()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -264,6 +274,29 @@ private fun ShortcutsDialog(onDismiss: () -> Unit) {
                     )
                     Switch(checked = enabled, onCheckedChange = { KeyboardShortcuts.setEnabled(it) })
                 }
+                if (KeyboardShortcuts.globalSupported) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(Res.string.shortcuts_global_title),
+                                style = LocalAppTypography.current.bodyMedium,
+                            )
+                            Text(
+                                text = stringResource(Res.string.shortcuts_global_desc),
+                                style = LocalAppTypography.current.bodySmall,
+                                color = white.copy(alpha = 0.7f),
+                            )
+                        }
+                        Switch(
+                            checked = globalMode,
+                            enabled = enabled,
+                            onCheckedChange = { KeyboardShortcuts.setGlobalMode(it) },
+                        )
+                    }
+                }
                 KeyboardShortcuts.Action.entries.forEach { action ->
                     val isCapturing = capturing == action
                     Row(
@@ -284,6 +317,21 @@ private fun ShortcutsDialog(onDismiss: () -> Unit) {
                                 style = LocalAppTypography.current.bodySmall,
                                 color = if (isCapturing) wavoraPrimary else white.copy(alpha = 0.7f),
                             )
+                            if (globalMode && enabled && !isCapturing && bindings[action] != null) {
+                                val statusText =
+                                    when (globalStatus[action]) {
+                                        GlobalShortcuts.Status.TAKEN -> stringResource(Res.string.shortcut_status_taken)
+                                        GlobalShortcuts.Status.INVALID -> stringResource(Res.string.shortcut_status_invalid)
+                                        else -> null
+                                    }
+                                if (statusText != null) {
+                                    Text(
+                                        text = statusText,
+                                        style = LocalAppTypography.current.bodySmall,
+                                        color = wavoraPrimary,
+                                    )
+                                }
+                            }
                         }
                         TextButton(
                             enabled = enabled,
@@ -308,16 +356,24 @@ private fun ShortcutsDialog(onDismiss: () -> Unit) {
                         }
                     }
                 }
-                if (captureError == KeyboardShortcuts.CaptureError.NEEDS_MODIFIER) {
+                val captureErrorText =
+                    when (captureError) {
+                        KeyboardShortcuts.CaptureError.NEEDS_MODIFIER -> stringResource(Res.string.shortcut_needs_modifier)
+                        KeyboardShortcuts.CaptureError.GLOBAL_NEEDS_MODIFIER -> stringResource(Res.string.shortcut_needs_modifier_global)
+                        KeyboardShortcuts.CaptureError.GLOBAL_RESERVED -> stringResource(Res.string.shortcut_global_reserved)
+                        KeyboardShortcuts.CaptureError.GLOBAL_UNSUPPORTED_KEY -> stringResource(Res.string.shortcut_global_key_unsupported)
+                        null -> null
+                    }
+                if (captureErrorText != null) {
                     Text(
-                        text = stringResource(Res.string.shortcut_needs_modifier),
+                        text = captureErrorText,
                         style = LocalAppTypography.current.bodySmall,
                         color = wavoraPrimary,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
                 Text(
-                    text = stringResource(Res.string.shortcuts_hint),
+                    text = stringResource(Res.string.shortcuts_hint_v2),
                     style = LocalAppTypography.current.bodySmall,
                     color = white.copy(alpha = 0.6f),
                     modifier = Modifier.padding(top = 12.dp),

@@ -12,29 +12,39 @@ import java.awt.event.KeyEvent
 import java.util.prefs.Preferences
 
 /**
- * Atajos de teclado configurables de la ventana principal (v2.3.1).
+ * Atajos de teclado configurables (v2.3.1; modo global desde v2.3.2).
  *
  * POR QUÉ NO ANDABAN (v2.3.0): estaban en el `onKeyEvent` de la ventana de
  * Compose, que solo recibe teclas cuando algún elemento de la UI tiene el foco.
  * Usando la app con el mouse casi nunca hay un elemento enfocado, así que las
  * teclas no llegaban a ningún lado.
  *
- * AHORA se escuchan con un `KeyEventDispatcher` de AWT, que recibe TODAS las
- * teclas de la app antes que Compose, y se filtran a la ventana principal.
- * Cuando una tecla coincide con un atajo, se consume (Compose no la ve).
+ * MODO LOCAL (por defecto): se escuchan con un `KeyEventDispatcher` de AWT, que
+ * recibe TODAS las teclas de la app antes que Compose, y se filtran a la
+ * ventana principal y al mini reproductor (que se registra con
+ * [registerMiniPlayer]; mantiene además sus propias teclas sueltas: Espacio y
+ * flechas). Cuando una tecla coincide con un atajo, se consume (Compose no la
+ * ve). Solo funcionan con una ventana de Wavora al frente.
+ *
+ * MODO GLOBAL (Ajustes › Rendimiento (PC) › Atajos de teclado, apagado por
+ * defecto, solo Windows): las mismas combinaciones se registran en el sistema
+ * con [GlobalShortcuts] y funcionan desde cualquier ventana, también con la app
+ * minimizada o en la bandeja. Las combinaciones que no sirven como globales
+ * (sin Ctrl/Alt, reservadas por Windows, o ya usadas por otra app) siguen
+ * funcionando en modo local cuando Wavora está al frente.
  *
  * Para no interferir con la escritura (búsqueda, nombres de playlist, etc.),
  * un atajo tiene que usar Ctrl o Alt, o ser una tecla F1–F12: así nunca choca
  * con escribir texto. Por eso los atajos de "una sola tecla" (como Espacio
- * solo) no se permiten.
+ * solo) no se permiten. En modo global la regla es más estricta (ver
+ * [GlobalShortcuts.invalidReason]): una tecla F suelta no alcanza.
  *
- * Todo es configurable en Ajustes › Rendimiento (PC) › Atajos de teclado:
- * activar/desactivar, cambiar cada combinación, quitarla o volver a los
- * valores por defecto. Se guarda en java.util.prefs (Wavora/Shortcuts).
+ * Se guarda en java.util.prefs (Wavora/Shortcuts).
  */
 object KeyboardShortcuts {
     private const val TAG = "KeyboardShortcuts"
     private const val KEY_ENABLED = "enabled"
+    private const val KEY_GLOBAL = "global"
 
     enum class Action {
         PLAY_PAUSE,
@@ -75,14 +85,32 @@ object KeyboardShortcuts {
     private const val ALT = InputEvent.ALT_DOWN_MASK
     private const val SHIFT = InputEvent.SHIFT_DOWN_MASK
     private const val META = InputEvent.META_DOWN_MASK
+    private const val CTRL_ALT = CTRL or ALT
     private const val RELEVANT_MODIFIERS = CTRL or ALT or SHIFT or META
 
     /**
-     * Valores por defecto elegidos para no chocar con la edición de texto:
-     * Ctrl+←/→ en un campo de texto salta de palabra, por eso siguiente/anterior
-     * y volumen van con Alt.
+     * Valores por defecto (v2.3.2): todos con Ctrl+Alt, así se pueden usar como
+     * atajos globales sin pisar combinaciones comunes de otras apps (Alt+←/→ es
+     * "atrás/adelante" del navegador, Ctrl+L la barra de direcciones, Ctrl+Espacio
+     * el cambio de método de entrada, etc.).
      */
     val defaults: Map<Action, Binding?> =
+        mapOf(
+            Action.PLAY_PAUSE to Binding(KeyEvent.VK_SPACE, CTRL_ALT),
+            Action.NEXT to Binding(KeyEvent.VK_RIGHT, CTRL_ALT),
+            Action.PREVIOUS to Binding(KeyEvent.VK_LEFT, CTRL_ALT),
+            Action.VOLUME_UP to Binding(KeyEvent.VK_UP, CTRL_ALT),
+            Action.VOLUME_DOWN to Binding(KeyEvent.VK_DOWN, CTRL_ALT),
+            Action.LIKE to Binding(KeyEvent.VK_L, CTRL_ALT),
+            Action.MINI_PLAYER to Binding(KeyEvent.VK_M, CTRL_ALT),
+        )
+
+    /**
+     * Valores por defecto de v2.3.1. Quien los tiene guardados tal cual y activa
+     * el modo global los recibe cambiados por los nuevos: como globales le
+     * quitarían Alt+←/→, Ctrl+L, etc. a todas las demás apps.
+     */
+    private val legacyDefaults: Map<Action, Binding> =
         mapOf(
             Action.PLAY_PAUSE to Binding(KeyEvent.VK_SPACE, CTRL),
             Action.NEXT to Binding(KeyEvent.VK_RIGHT, ALT),
@@ -95,8 +123,18 @@ object KeyboardShortcuts {
 
     private val prefs: Preferences by lazy { Preferences.userRoot().node("Wavora/Shortcuts") }
 
+    private val isWindows = System.getProperty("os.name", "").contains("Windows", ignoreCase = true)
+
+    /** El modo global solo existe en Windows. */
+    val globalSupported: Boolean = isWindows
+
     private val _enabled = MutableStateFlow(readEnabled())
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
+
+    private val _global = MutableStateFlow(globalSupported && readGlobal())
+
+    /** true = los atajos funcionan desde cualquier ventana (apagado por defecto). */
+    val globalMode: StateFlow<Boolean> = _global.asStateFlow()
 
     private val _bindings = MutableStateFlow(readBindings())
     val bindings: StateFlow<Map<Action, Binding?>> = _bindings.asStateFlow()
@@ -109,10 +147,18 @@ object KeyboardShortcuts {
     private val _captureError = MutableStateFlow<CaptureError?>(null)
     val captureError: StateFlow<CaptureError?> = _captureError.asStateFlow()
 
-    enum class CaptureError { NEEDS_MODIFIER }
+    enum class CaptureError {
+        NEEDS_MODIFIER,
+        GLOBAL_NEEDS_MODIFIER,
+        GLOBAL_RESERVED,
+        GLOBAL_UNSUPPORTED_KEY,
+    }
 
     @Volatile
     private var mainWindow: Window? = null
+
+    @Volatile
+    private var miniPlayerWindow: Window? = null
 
     @Volatile
     private var handler: ((Action) -> Unit)? = null
@@ -141,6 +187,19 @@ object KeyboardShortcuts {
             KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(dispatcher)
             installed = true
         }
+        if (globalSupported) {
+            GlobalShortcuts.start(onAction)
+            syncGlobal()
+        }
+    }
+
+    /** El mini reproductor avisa que existe: los atajos también funcionan estando él al frente. */
+    fun registerMiniPlayer(window: Window) {
+        miniPlayerWindow = window
+    }
+
+    fun unregisterMiniPlayer(window: Window) {
+        if (miniPlayerWindow === window) miniPlayerWindow = null
     }
 
     fun uninstall() {
@@ -148,19 +207,24 @@ object KeyboardShortcuts {
             KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(dispatcher)
             installed = false
         }
+        if (globalSupported) GlobalShortcuts.stop()
         handler = null
         mainWindow = null
+        miniPlayerWindow = null
     }
 
     private fun dispatch(event: KeyEvent): Boolean {
         val window = mainWindow ?: return false
-        // Solo teclas de la ventana principal (no el mini player, ni el login).
+        // Solo teclas de la ventana principal y del mini reproductor (no el login, etc.).
         val component = event.component ?: return false
         val source = (component as? Window) ?: javax.swing.SwingUtilities.getWindowAncestor(component)
-        if (source !== window) return false
+        val fromMain = source === window
+        val fromMini = source != null && source === miniPlayerWindow
+        if (!fromMain && !fromMini) return false
 
+        // Asignar una combinación nueva solo se hace desde Ajustes (ventana principal).
         val capture = _capturing.value
-        if (capture != null) return handleCapture(capture, event)
+        if (capture != null) return if (fromMain) handleCapture(capture, event) else false
 
         if (!_enabled.value || event.id != KeyEvent.KEY_PRESSED) return false
         val pressed = Binding(event.keyCode, event.modifiersEx and RELEVANT_MODIFIERS)
@@ -193,20 +257,38 @@ object KeyboardShortcuts {
             _captureError.value = CaptureError.NEEDS_MODIFIER
             return true
         }
-        setBinding(action, Binding(code, mods))
+        val candidate = Binding(code, mods)
+        if (_global.value) {
+            val error =
+                when (GlobalShortcuts.invalidReason(candidate)) {
+                    GlobalShortcuts.Invalid.NEEDS_MODIFIER -> CaptureError.GLOBAL_NEEDS_MODIFIER
+                    GlobalShortcuts.Invalid.UNSUPPORTED_KEY -> CaptureError.GLOBAL_UNSUPPORTED_KEY
+                    GlobalShortcuts.Invalid.RESERVED -> CaptureError.GLOBAL_RESERVED
+                    null -> null
+                }
+            if (error != null) {
+                _captureError.value = error
+                return true
+            }
+        }
         _capturing.value = null
         _captureError.value = null
+        setBinding(action, candidate)
         return true
     }
 
     fun startCapture(action: Action) {
         _captureError.value = null
         _capturing.value = action
+        // Mientras se captura hay que soltar los atajos globales: si no, el
+        // sistema se tragaría la combinación que se quiere asignar.
+        syncGlobal()
     }
 
     fun cancelCapture() {
         _capturing.value = null
         _captureError.value = null
+        syncGlobal()
     }
 
     fun setEnabled(value: Boolean) {
@@ -215,6 +297,19 @@ object KeyboardShortcuts {
             prefs.putBoolean(KEY_ENABLED, value)
             prefs.flush()
         }
+        syncGlobal()
+    }
+
+    /** Activa o apaga el modo global (solo Windows). */
+    fun setGlobalMode(value: Boolean) {
+        if (!globalSupported) return
+        _global.value = value
+        runCatching {
+            prefs.putBoolean(KEY_GLOBAL, value)
+            prefs.flush()
+        }
+        if (value) migrateLegacyDefaults()
+        syncGlobal()
     }
 
     /** Asigna (o quita, con null) un atajo. Si la combinación la usaba otra acción, se le quita a esa. */
@@ -229,6 +324,7 @@ object KeyboardShortcuts {
         updated[action] = binding
         _bindings.value = updated
         saveBindings(updated)
+        syncGlobal()
     }
 
     fun restoreDefaults() {
@@ -237,7 +333,42 @@ object KeyboardShortcuts {
         setEnabled(true)
     }
 
+    /**
+     * Al activar el modo global, los valores por defecto de v2.3.1 que el
+     * usuario nunca cambió pasan a los nuevos (con Ctrl+Alt). Lo que el usuario
+     * personalizó se respeta; si no sirve como global, se muestra en Ajustes.
+     */
+    private fun migrateLegacyDefaults() {
+        val current = _bindings.value
+        val migrated = current.toMutableMap()
+        Action.entries.forEach { action ->
+            val legacy = legacyDefaults[action]
+            val new = defaults[action]
+            if (legacy != null && new != null && current[action] == legacy && migrated.values.none { it == new }) {
+                migrated[action] = new
+            }
+        }
+        if (migrated != current) {
+            _bindings.value = migrated
+            saveBindings(migrated)
+        }
+    }
+
+    /** Le pasa a [GlobalShortcuts] lo que tiene que estar registrado ahora (nada si no corresponde). */
+    private fun syncGlobal() {
+        if (!globalSupported) return
+        val wanted =
+            if (_global.value && _enabled.value && _capturing.value == null) {
+                _bindings.value.mapNotNull { (action, binding) -> binding?.let { action to it } }.toMap()
+            } else {
+                emptyMap()
+            }
+        GlobalShortcuts.update(wanted)
+    }
+
     private fun readEnabled(): Boolean = runCatching { prefs.getBoolean(KEY_ENABLED, true) }.getOrDefault(true)
+
+    private fun readGlobal(): Boolean = runCatching { prefs.getBoolean(KEY_GLOBAL, false) }.getOrDefault(false)
 
     private fun readBindings(): Map<Action, Binding?> =
         Action.entries.associateWith { action ->
