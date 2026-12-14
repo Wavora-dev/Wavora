@@ -55,12 +55,13 @@ Wavora's goal isn't to be "yet another YouTube Music wrapper." It exists to push
 ## Features
 
 ### 🆕 Recently added
-- **Listen together** — create a room or join one with a code; the host controls playback for everyone. Uses the free community server shared with Metrolist and SimpMusic (third-party, no uptime guarantee)
+- **Listen together** — from the home top bar or Settings, create a room or join one with a code (copy or share it); the host controls playback for everyone. Uses the free community server shared with Metrolist and SimpMusic (third-party, no uptime guarantee)
+- **Announcements** — news from the Wavora team on the bell screen and as system notifications (Android, Windows), shown once and in your app language
 - **Playlist import** — from an Exportify CSV (Spotify) or a pasted "Artist - Title" list
 - **Lyrics** — per-lyric sync offset, romanization (Korean, Japanese kana, Cyrillic, Greek) and sharing selected lines as an image
 - **Desktop** — right-click menu on songs, Space to play/pause and arrow keys to change track, playlist sidebar in wide windows, audio output selection
 - **Settings search**, a Local Mix shortcut on the offline screen, more translated strings and button descriptions
-- **Playback fixes** — fix for Android pausing when a crossfade finishes; partially downloaded songs are no longer treated as complete
+- **Playback fixes** — fix for Android pausing when a crossfade finishes; partially downloaded songs are no longer treated as complete; fixes for some downloads failing and for an Android crash while a song was loading
 
 ### 🎵 Playback
 - Stream any song, album, playlist, or podcast from YouTube Music
@@ -516,12 +517,13 @@ El objetivo de Wavora no es ser "otro wrapper más de YouTube Music". Existe par
 ## Funcionalidades
 
 ### 🆕 Agregado recientemente
-- **Escuchar juntos** — creá una sala o unite con un código; el anfitrión controla la reproducción de todos. Usa el servidor comunitario gratuito que comparten Metrolist y SimpMusic (de terceros, sin garantía de disponibilidad)
+- **Escuchar juntos** — desde la barra del inicio o Ajustes, creá una sala o unite con un código (para copiar o compartir); el anfitrión controla la reproducción de todos. Usa el servidor comunitario gratuito que comparten Metrolist y SimpMusic (de terceros, sin garantía de disponibilidad)
+- **Avisos** — novedades de Wavora en la campana y como notificación del sistema (Android, Windows), una sola vez y en el idioma de la app
 - **Importar playlists** — desde un CSV de Exportify (Spotify) o una lista pegada "Artista - Título"
 - **Letras** — ajuste de sincronización por letra, romanización (coreano, kana japonés, cirílico, griego) y compartir versos como imagen
 - **Escritorio** — menú con clic derecho en canciones, Espacio para pausar y flechas para cambiar de tema, barra lateral de playlists en ventanas anchas, elección de salida de audio
 - **Buscador en Ajustes**, acceso al Mix local en la pantalla sin conexión, más textos traducidos y botones con descripción
-- **Arreglos de reproducción** — corrección para la pausa en Android al terminar un crossfade; las canciones descargadas a medias ya no se tratan como completas
+- **Arreglos de reproducción** — corrección para la pausa en Android al terminar un crossfade; las canciones descargadas a medias ya no se tratan como completas; arreglos para descargas que fallaban y para un cierre de la app en Android mientras cargaba una canción
 
 ### 🎵 Reproducción
 - Reproducí cualquier canción, álbum, playlist o podcast de YouTube Music

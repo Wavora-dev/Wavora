@@ -2,6 +2,7 @@
 
 package com.wavora.app.ui.screen.player
 
+import com.wavora.app.ui.component.WavoraSpinner
 import wavora.composeapp.generated.resources.ui_mini_player
 import wavora.composeapp.generated.resources.ui_add_to_playlist
 import androidx.compose.animation.Animatable
@@ -76,7 +77,6 @@ import androidx.compose.material.icons.rounded.Replay5
 import androidx.compose.material.icons.rounded.ThumbsUpDown
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -2662,7 +2662,7 @@ fun NowPlayingScreenContent(
                         Crossfade(targetState = isLoadingState, label = "") {
                             if (it) {
                                 Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(
+                                    WavoraSpinner(
                                         modifier = Modifier.size(18.dp),
                                         color = wavoraPrimary,
                                         strokeWidth = 3.dp,

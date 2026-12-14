@@ -631,6 +631,11 @@ private fun androidx.compose.ui.window.ApplicationScope.WavoraMainWindow(
     }
 
     if (appReady != null) {
+        LaunchedEffect(Unit) {
+            com.wavora.app.announcements.runDesktopAnnouncements(
+                org.koin.mp.KoinPlatform.getKoin().get(),
+            )
+        }
         val openAppString = stringResource(Res.string.open_app)
         val quitAppString = stringResource(Res.string.quit_app)
         val openMiniPlayer = stringResource(Res.string.open_miniplayer)

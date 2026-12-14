@@ -1,5 +1,6 @@
 package com.wavora.media3.service.download
 
+import com.wavora.media3.datasource.ChunkedDataSource
 import com.wavora.media3.datasource.isDownloadedFrom
 import android.content.Context
 import androidx.core.net.toUri
@@ -61,10 +62,14 @@ internal class DownloadUtils(
                 .Factory()
                 .setCache(playerCache)
                 .setUpstreamDataSourceFactory(
-                    OkHttpDataSource.Factory(
-                        OkHttpClient
-                            .Builder()
-                            .build(),
+                    // En bloques, igual que la reproducción: YouTube rechaza (403) pedidos enteros.
+                    ChunkedDataSource.Factory(
+                        OkHttpDataSource.Factory(
+                            OkHttpClient
+                                .Builder()
+                                .build(),
+                        ),
+                        10 * 512 * 1024L,
                     ),
                 ),
         ) { dataSpec ->
@@ -83,18 +88,7 @@ internal class DownloadUtils(
             runBlocking(Dispatchers.IO) {
                 if (mediaId.contains(MERGING_DATA_TYPE.VIDEO)) {
                     val id = mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO)
-                    streamRepository.getNewFormat(id).lastOrNull()?.let {
-                        val videoUrl = it.videoUrl
-                        if (videoUrl != null && it.expiredTime > now()) {
-                            Logger.d("Stream", videoUrl)
-                            Logger.w("Stream", "Video from format")
-                            val is403Url = streamRepository.is403Url(videoUrl).firstOrNull() != false
-                            if (!is403Url) {
-                                dataSpecReturn = dataSpec.withUri(videoUrl.toUri())
-                                return@runBlocking
-                            }
-                        }
-                    }
+                    // Para descargar se pide siempre un enlace nuevo: el guardado puede dar 403.
                     streamRepository
                         .getStream(
                             dataStoreManager,
@@ -106,18 +100,6 @@ internal class DownloadUtils(
                             dataSpecReturn = dataSpec.withUri(it.toUri())
                         }
                 } else {
-                    streamRepository.getNewFormat(mediaId).lastOrNull()?.let {
-                        val audioUrl = it.audioUrl
-                        if (audioUrl != null && it.expiredTime > now()) {
-                            Logger.d("Stream", audioUrl)
-                            Logger.w("Stream", "Audio from format")
-                            val is403Url = streamRepository.is403Url(audioUrl).firstOrNull() != false
-                            if (!is403Url) {
-                                dataSpecReturn = dataSpec.withUri(audioUrl.toUri())
-                                return@runBlocking
-                            }
-                        }
-                    }
                     streamRepository
                         .getStream(
                             dataStoreManager,

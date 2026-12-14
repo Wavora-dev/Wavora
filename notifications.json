@@ -1,0 +1,18 @@
+[
+  {
+    "id": "2026-12-20-version-251",
+    "title": {
+      "es": "Wavora 2.5.1 disponible",
+      "en": "Wavora 2.5.1 is here",
+      "pt": "Wavora 2.5.1 disponível"
+    },
+    "message": {
+      "es": "Ahora podés escuchar música con amigos.",
+      "en": "You can now listen together with friends.",
+      "pt": "Agora você pode ouvir música com amigos."
+    },
+    "url": "https://github.com/Wavora-dev/Wavora/releases",
+    "platforms": ["android", "tv", "windows"],
+    "expires": "2026-12-20"
+  }
+]

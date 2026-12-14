@@ -1,5 +1,13 @@
 package com.wavora.app.ui.component
 
+import wavora.composeapp.generated.resources.together_copy
+import wavora.composeapp.generated.resources.together_share
+import wavora.composeapp.generated.resources.together_invite
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import com.wavora.app.expect.shareUrl
+import com.wavora.app.Platform
+import com.wavora.app.getPlatform
 import com.wavora.domain.mediaservice.handler.MediaPlayerHandler
 import com.wavora.domain.repository.SongRepository
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +88,19 @@ fun TogetherSetting() {
             else -> {
                 Text(stringResource(Res.string.together_room, state.roomCode), style = LocalAppTypography.current.titleMedium, color = Color.White)
                 Text(stringResource(if (state.isHost) Res.string.together_host else Res.string.together_guest), style = small)
+                val clipboard = LocalClipboardManager.current
+                val invite = stringResource(Res.string.together_invite, state.roomCode)
+                val title = stringResource(Res.string.together)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { clipboard.setText(AnnotatedString(state.roomCode)) }) {
+                        Text(stringResource(Res.string.together_copy))
+                    }
+                    if (getPlatform() != Platform.Desktop) {
+                        Button(onClick = { shareUrl(title, invite) }) {
+                            Text(stringResource(Res.string.together_share))
+                        }
+                    }
+                }
                 state.users.forEach { Text("• ${it.name}", style = small, color = Color.White) }
                 state.requests.forEach { user ->
                     Row(verticalAlignment = Alignment.CenterVertically) {

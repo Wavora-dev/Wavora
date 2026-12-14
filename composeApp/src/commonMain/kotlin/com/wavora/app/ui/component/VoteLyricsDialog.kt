@@ -11,7 +11,6 @@ import androidx.compose.material.icons.rounded.ThumbDownAlt
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.ThumbUpAlt
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -120,7 +119,7 @@ private fun VoteRow(
             )
             when (voteState.state) {
                 is VoteState.Loading -> {
-                    CircularProgressIndicator(
+                    WavoraSpinner(
                         modifier = Modifier.size(24.dp),
                         strokeWidth = 2.dp,
                     )

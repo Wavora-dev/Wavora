@@ -1,5 +1,9 @@
 package com.wavora.app.ui.screen.home
 
+import com.wavora.app.ui.component.AnnouncementDot
+import wavora.composeapp.generated.resources.together
+import wavora.composeapp.generated.resources.baseline_people_alt_24
+import com.wavora.app.ui.component.TogetherDialog
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -978,9 +982,19 @@ fun HomeTopAppBar(navController: NavController) {
             }
         },
         actions = {
+            var showTogether by rememberSaveable { mutableStateOf(false) }
+            SimpleTooltip(text = stringResource(Res.string.together)) {
+                RippleIconButton(resId = Res.drawable.baseline_people_alt_24) {
+                    showTogether = true
+                }
+            }
+            if (showTogether) TogetherDialog { showTogether = false }
             SimpleTooltip(text = stringResource(Res.string.notification)) {
-                RippleIconButton(resId = Res.drawable.outline_notifications_24) {
-                    navController.navigate(NotificationDestination)
+                Box {
+                    RippleIconButton(resId = Res.drawable.outline_notifications_24) {
+                        navController.navigate(NotificationDestination)
+                    }
+                    AnnouncementDot(Modifier.align(Alignment.TopEnd))
                 }
             }
             SimpleTooltip(text = stringResource(Res.string.recently)) {

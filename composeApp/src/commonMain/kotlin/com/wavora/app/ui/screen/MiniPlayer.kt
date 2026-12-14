@@ -1,5 +1,6 @@
 package com.wavora.app.ui.screen
 
+import com.wavora.app.ui.component.WavoraSpinner
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
@@ -46,7 +47,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -541,7 +541,7 @@ fun MiniPlayer(
                     Crossfade(targetState = loading, label = "") {
                         if (it) {
                             Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(
+                                WavoraSpinner(
                                     modifier = Modifier.size(18.dp),
                                     color = wavoraPrimary,
                                     strokeWidth = 3.dp,

@@ -1,5 +1,6 @@
 package com.wavora.app.expect.ui
 
+import com.wavora.app.ui.component.WavoraSpinner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Launch
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -828,7 +828,7 @@ private fun YouTubeWebViewStatus(
             }
 
             downloadingPercent != null -> {
-                CircularProgressIndicator(color = wavoraPrimary)
+                WavoraSpinner(color = wavoraPrimary)
                 Spacer(Modifier.height(16.dp))
                 Text(
                     "Preparando el navegador integrado (${downloadingPercent.toInt()}%)",
@@ -846,7 +846,7 @@ private fun YouTubeWebViewStatus(
             }
 
             else -> {
-                CircularProgressIndicator(color = wavoraPrimary)
+                WavoraSpinner(color = wavoraPrimary)
                 Spacer(Modifier.height(16.dp))
                 Text(
                     "Preparando el navegador integrado…",
@@ -996,7 +996,7 @@ private fun YouTubeDesktopSetup(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                        WavoraSpinner(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(Res.string.youtube_setup_connecting), style = typo().labelMedium)
                     } else {
@@ -1128,7 +1128,7 @@ private fun SpotifyDesktopSetup(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                        WavoraSpinner(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(Res.string.discord_setup_connecting), style = typo().labelMedium)
                     } else {
@@ -1346,7 +1346,7 @@ actual fun DiscordWebView(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (isLoading) {
-                        CircularProgressIndicator(
+                        WavoraSpinner(
                             modifier = Modifier.size(16.dp),
                             color = Color.White,
                             strokeWidth = 2.dp,

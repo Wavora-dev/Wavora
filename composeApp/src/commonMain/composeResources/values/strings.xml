@@ -821,4 +821,7 @@
     <string name="ui_listened_time">Listened time</string>
     <string name="ui_more_info">More info</string>
     <string name="ui_reorder">Reorder</string>
+    <string name="together_copy">Copy code</string>
+    <string name="together_share">Share</string>
+    <string name="together_invite">Join my Wavora room with the code: %1$s</string>
 </resources>

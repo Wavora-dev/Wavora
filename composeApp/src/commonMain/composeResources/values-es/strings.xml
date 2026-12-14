@@ -740,4 +740,7 @@
     <string name="ui_listened_time">Tiempo escuchado</string>
     <string name="ui_more_info">Más información</string>
     <string name="ui_reorder">Reordenar</string>
+    <string name="together_copy">Copiar código</string>
+    <string name="together_share">Compartir</string>
+    <string name="together_invite">Unite a mi sala de Wavora con el código: %1$s</string>
 </resources>

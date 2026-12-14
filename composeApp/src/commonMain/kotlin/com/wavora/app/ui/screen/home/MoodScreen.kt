@@ -1,5 +1,6 @@
 package com.wavora.app.ui.screen.home
 
+import com.wavora.app.ui.component.WavoraSpinner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -75,7 +75,7 @@ fun MoodScreen(
                                 modifier = Modifier.size(48.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                                WavoraSpinner(modifier = Modifier.size(20.dp))
                             }
                         } else {
                             IconButton(onClick = { viewModel.playGenreMix() }) {
@@ -109,7 +109,7 @@ fun MoodScreen(
             Box(
                 modifier = Modifier.fillMaxSize(),
             ) {
-                CircularProgressIndicator(
+                WavoraSpinner(
                     modifier = Modifier.align(Alignment.Center),
                 )
             }

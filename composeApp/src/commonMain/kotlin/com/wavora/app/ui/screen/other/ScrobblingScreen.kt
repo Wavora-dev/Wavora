@@ -1,5 +1,6 @@
 package com.wavora.app.ui.screen.other
 
+import com.wavora.app.ui.component.WavoraSpinner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -151,7 +151,7 @@ fun ScrobblingScreen(
                     enabled = !uiState.lastFmLoggingIn && username.isNotBlank() && password.isNotBlank(),
                 ) {
                     if (uiState.lastFmLoggingIn) {
-                        CircularProgressIndicator(modifier = Modifier.height(16.dp), strokeWidth = 2.dp)
+                        WavoraSpinner(modifier = Modifier.height(16.dp), strokeWidth = 2.dp)
                     } else {
                         Text(stringResource(Res.string.scrobbling_connect))
                     }

@@ -4,7 +4,6 @@ import io.ktor.websocket.close
 import com.wavora.app.utils.VersionManager
 import com.wavora.domain.model.player.GenericMediaItem
 import com.wavora.domain.mediaservice.handler.MediaPlayerHandler
-import com.wavora.domain.mediaservice.handler.PlayerEvent
 import com.wavora.domain.repository.SongRepository
 import com.wavora.domain.model.model.browse.album.Track
 import com.wavora.domain.extension.toGenericMediaItem
@@ -54,7 +53,10 @@ data class TogetherState(
 object TogetherSession {
     // Servidor público comunitario, el mismo que usan Metrolist y SimpMusic. Es gratuito.
     private const val SERVER = "wss://metroserverx.meowery.eu/ws"
-    private const val SEEK_TOLERANCE_MS = 2500L
+    private const val SEEK_TOLERANCE_MS = 2500L // salto manual del anfitrión
+    private const val DRIFT_TOLERANCE_MS = 600L // desfase que corrige el invitado
+    private const val SEEK_COOLDOWN_MS = 4000L // un salto tarda en estabilizarse
+    private const val HEARTBEAT_MS = 3000L
 
     // Todo corre en Main: el reproductor de Android solo se puede tocar desde ahí.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -68,6 +70,17 @@ object TogetherSession {
     private var clockOffsetMs = 0L
     private var myId = ""
     private var trackRevision = 0L
+
+    // Estado que marca el anfitrión, según lo ve el invitado.
+    private var guestJob: Job? = null
+    private var hostPlaying = false
+    private var hostPositionMs = 0L
+    private var hostTimeMs = 0L
+    private var hostTrackId = ""
+    private var lastSeekMs = 0L
+
+    // Última canción que el anfitrión anunció al servidor.
+    private var announcedId = ""
 
     @OptIn(ExperimentalTime::class)
     private fun now() = Clock.System.now().toEpochMilliseconds()
@@ -92,6 +105,7 @@ object TogetherSession {
         send("leave_room")
         outbox.close()
         hostJob?.cancel()
+        guestJob?.cancel()
         loadJob?.cancel()
         mutableState.value = TogetherState()
     }
@@ -109,6 +123,10 @@ object TogetherSession {
         outbox.close()
         connection?.cancel()
         hostJob?.cancel()
+        guestJob?.cancel()
+        loadJob?.cancel()
+        announcedId = ""
+        hostTrackId = ""
         val queue = Channel<ByteArray>(Channel.UNLIMITED)
         outbox = queue
         mutableState.value = TogetherState(connecting = true)
@@ -151,6 +169,7 @@ object TogetherSession {
                 // Si la conexión se cortó sola (no por "salir"), se avisa.
                 if (outbox === queue && !queue.isClosedForSend) {
                     hostJob?.cancel()
+                    guestJob?.cancel()
                     mutableState.value = TogetherState(message = error.ifEmpty { "connection closed" })
                 }
             }
@@ -181,8 +200,12 @@ object TogetherSession {
                 }
                 if (room != null) {
                     trackRevision = room.number(10)
+                    hostPlaying = room.flag(5)
+                    hostPositionMs = room.number(6)
+                    hostTimeMs = room.number(7)
                     room.message(4)?.let { load(SharedTrack.decode(it), player, songs) }
                 }
+                keepInSync(player)
             }
             "join_rejected" -> mutableState.value = TogetherState(message = p.string(1).ifEmpty { "rejected" })
             "kicked" -> {
@@ -199,11 +222,22 @@ object TogetherSession {
             "host_changed" -> {
                 val nowHost = p.string(1) == myId
                 mutableState.update { it.copy(isHost = nowHost) }
-                if (nowHost) startHosting(player) else hostJob?.cancel()
+                if (nowHost) {
+                    guestJob?.cancel()
+                    startHosting(player)
+                } else {
+                    hostJob?.cancel()
+                    keepInSync(player)
+                }
             }
             "pong" -> clockOffsetMs = ((p.number(2) - p.number(1)) + (p.number(3) - now())) / 2
             "sync_playback" -> if (!state.value.isHost) applyAction(p, player, songs)
-            "error" -> mutableState.update { it.copy(connecting = false, message = p.string(2)) }
+            "error" ->
+                if (p.string(1) == "no_track") {
+                    announcedId = "" // el servidor no tiene la canción: se vuelve a anunciar
+                } else {
+                    mutableState.update { it.copy(connecting = false, message = p.string(2)) }
+                }
         }
     }
 
@@ -215,31 +249,52 @@ object TogetherSession {
         val action = p.string(1)
         if (action == "change_track") {
             trackRevision = p.number(10)
+            hostPlaying = false
+            hostPositionMs = 0
+            hostTimeMs = p.number(9)
             p.message(4)?.let { load(SharedTrack.decode(it), player, songs) }
             return
         }
         if (action != "play" && action != "pause" && action != "seek") return
-        if (loadJob?.isActive == true) return // al terminar de cargar, el servidor vuelve a mandar el estado
-        scope.launch {
-            val playing = player.controlState.value.isPlaying
-            var target = p.number(3)
-            val sentAt = p.number(9)
-            if (action == "play" && sentAt > 0) target += (now() + clockOffsetMs - sentAt).coerceIn(0, 10_000)
-            seekIfNeeded(target, player)
-            if ((action == "play" && !playing) || (action == "pause" && playing)) {
-                player.onPlayerEvent(PlayerEvent.PlayPause)
-            }
-        }
+        if (action == "play") hostPlaying = true
+        if (action == "pause") hostPlaying = false
+        hostPositionMs = p.number(3)
+        hostTimeMs = p.number(9)
+        if (action == "seek") lastSeekMs = 0
+        applyHostState(player)
     }
 
-    private suspend fun seekIfNeeded(
-        targetMs: Long,
-        player: MediaPlayerHandler,
-    ) {
+    /** Lleva el reproductor del invitado al estado del anfitrión. */
+    private fun applyHostState(player: MediaPlayerHandler) {
+        if (loadJob?.isActive == true || hostTrackId.isEmpty()) return
+        val media = player.player
+        if (player.nowPlaying.value?.mediaId?.removePrefix("Video") != hostTrackId) return
+        val elapsed =
+            if (hostPlaying && hostTimeMs > 0) (now() + clockOffsetMs - hostTimeMs).coerceIn(0, 600_000) else 0L
+        val expected = hostPositionMs + elapsed
         val duration = player.getPlayerDuration()
-        if (duration > 0 && abs(player.getProgress() - targetMs) > SEEK_TOLERANCE_MS) {
-            player.onPlayerEvent(PlayerEvent.UpdateProgress((targetMs * 100f / duration).coerceIn(0f, 100f)))
+        if (duration > 0 &&
+            expected < duration - 1000 &&
+            abs(player.getProgress() - expected) > DRIFT_TOLERANCE_MS &&
+            now() - lastSeekMs > SEEK_COOLDOWN_MS
+        ) {
+            lastSeekMs = now()
+            media.seekTo(expected)
         }
+        if (hostPlaying && !media.isPlaying) media.play()
+        if (!hostPlaying && (media.isPlaying || media.playWhenReady)) media.pause()
+    }
+
+    /** Vuelve a aplicar el estado cada segundo: cubre cargas lentas y desfases acumulados. */
+    private fun keepInSync(player: MediaPlayerHandler) {
+        guestJob?.cancel()
+        guestJob =
+            scope.launch {
+                while (true) {
+                    delay(1000)
+                    applyHostState(player)
+                }
+            }
     }
 
     private fun load(
@@ -249,16 +304,20 @@ object TogetherSession {
     ) {
         if (shared.id.isEmpty()) return
         loadJob?.cancel()
+        hostTrackId = shared.id
+        lastSeekMs = 0
         loadJob =
             scope.launch {
                 if (player.nowPlaying.value?.mediaId?.removePrefix("Video") != shared.id) {
                     val track = shared.toTrack()
                     player.clearMediaItems()
                     songs.insertSong(track.toSongEntity()).lastOrNull()
-                    player.addMediaItem(track.toGenericMediaItem(), playWhenReady = true)
+                    // Se carga en pausa si el anfitrión está en pausa.
+                    player.addMediaItem(track.toGenericMediaItem(), playWhenReady = hostPlaying)
                     // Espera (con tope) a que haya duración, o sea, a que el audio esté listo.
                     repeat(50) { if (player.getPlayerDuration() <= 0) delay(200) }
                 }
+                if (!hostPlaying) player.player.pause()
                 send("buffer_ready", proto { string(1, shared.id); number(2, trackRevision) })
             }
     }
@@ -294,33 +353,63 @@ object TogetherSession {
         )
     }
 
+    private fun announce(
+        track: SharedTrack,
+    ) {
+        announcedId = track.id
+        send("playback_action", proto { string(1, "change_track"); string(2, track.id); bytes(4, track.encode()) })
+    }
+
+    /** Manda play, pausa o salto; antes anuncia la canción si el servidor todavía no la tiene. */
+    private fun sendAction(
+        name: String,
+        player: MediaPlayerHandler,
+    ) {
+        val track = current(player) ?: return
+        if (track.id != announcedId) announce(track)
+        send(
+            "playback_action",
+            proto {
+                string(1, name)
+                string(2, track.id)
+                number(3, player.getProgress())
+                number(11, now() + clockOffsetMs) // el servidor compensa la demora de red
+            },
+        )
+    }
+
     private fun startHosting(player: MediaPlayerHandler) {
         hostJob?.cancel()
+        announcedId = ""
         hostJob =
             scope.launch {
-                fun action(name: String, track: SharedTrack) =
-                    send("playback_action", proto { string(1, name); string(2, track.id); number(3, player.getProgress()) })
+                fun playing() = player.controlState.value.isPlaying
                 launch {
                     player.nowPlaying.map { it?.mediaId }.distinctUntilChanged().collect {
                         val track = current(player) ?: return@collect
-                        send("playback_action", proto { string(1, "change_track"); string(2, track.id); bytes(4, track.encode()) })
-                        if (player.controlState.value.isPlaying) action("play", track)
+                        announce(track)
+                        sendAction(if (playing()) "play" else "pause", player)
                     }
                 }
                 launch {
-                    player.controlState.map { it.isPlaying }.distinctUntilChanged().collect { playing ->
-                        current(player)?.let { action(if (playing) "play" else "pause", it) }
+                    player.controlState.map { it.isPlaying }.distinctUntilChanged().collect {
+                        sendAction(if (it) "play" else "pause", player)
                     }
                 }
-                // Saltos manuales: el avance no coincide con el tiempo transcurrido.
+                // Cada segundo: detecta saltos manuales y, cada tanto, repite la posición.
                 var lastPosition = player.getProgress()
                 var lastTime = now()
+                var lastBeat = now()
                 while (true) {
                     delay(1000)
                     val position = player.getProgress()
                     val time = now()
-                    val expected = lastPosition + if (player.controlState.value.isPlaying) time - lastTime else 0
-                    if (abs(position - expected) > SEEK_TOLERANCE_MS) current(player)?.let { action("seek", it) }
+                    val expected = lastPosition + if (playing()) time - lastTime else 0
+                    if (abs(position - expected) > SEEK_TOLERANCE_MS) sendAction("seek", player)
+                    if (playing() && time - lastBeat >= HEARTBEAT_MS) {
+                        lastBeat = time
+                        sendAction("play", player)
+                    }
                     lastPosition = position
                     lastTime = time
                 }

@@ -1,5 +1,6 @@
 package com.wavora.app.ui.screen.home
 
+import com.wavora.app.ui.component.AnnouncementList
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.basicMarquee
@@ -83,6 +84,7 @@ fun NotificationScreen(
                 }
             },
         )
+        AnnouncementList()
         Crossfade(targetState = listNotification) {
             if (it == null) {
                 Box(

@@ -70,7 +70,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -344,7 +343,7 @@ fun InfoPlayerBottomSheet(
                         )
                         Row(Modifier.padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (!downloadProgress.isDone && !downloadProgress.isError) {
-                                CircularProgressIndicator()
+                                WavoraSpinner()
                                 Spacer(Modifier.size(15.dp))
                             }
                             Crossfade(downloadProgress) {

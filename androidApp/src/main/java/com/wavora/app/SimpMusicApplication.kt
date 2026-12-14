@@ -1,5 +1,6 @@
 package com.wavora.app
 
+import com.wavora.app.service.announcements.AnnouncementWorker
 import android.annotation.SuppressLint
 import android.app.Application
 import android.database.CursorWindow
@@ -137,6 +138,9 @@ class WavoraApplication :
 
         // initialize WorkManager
         WorkManager.initialize(this, workConfig)
+
+        // Avisos de Wavora (notifications.json)
+        AnnouncementWorker.schedule(this)
 
         // Initialize and start AutoBackupScheduler
         autoBackupScheduler = AutoBackupScheduler(this, dataStoreManager)
