@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wavora</title>
+<style>body{font-family:system-ui,sans-serif;background:#14121b;color:#fff;text-align:center;padding:40px 20px}a{display:inline-block;margin-top:20px;padding:14px 28px;border-radius:30px;background:#7c4dff;color:#fff;text-decoration:none}b{display:block;font-size:2rem;letter-spacing:.2em;margin:16px}</style>
+<h2 id="title"></h2>
+<p id="label"></p>
+<b id="code"></b>
+<a id="open" href="#"></a>
+<p id="desktop"></p>
+<script>
+  var T = {
+    es: { page: 'Wavora · Escuchar juntos', title: 'Te invitaron a una sala de Wavora', label: 'Código de sala', open: 'Abrir en Wavora', desktop: '¿En PC? Pegá el código en Wavora › 👥' },
+    en: { page: 'Wavora · Listen together', title: 'You were invited to a Wavora room', label: 'Room code', open: 'Open in Wavora', desktop: 'On desktop? Paste the code in Wavora › 👥' }
+  };
+  var params = new URLSearchParams(location.search);
+  // Idioma del navegador o del teléfono (la página no puede leer el de la app). ?lang=es|en lo fuerza.
+  var lang = (params.get('lang') || navigator.language || 'en').slice(0, 2).toLowerCase();
+  var t = T[lang] || T.en;
+  document.documentElement.lang = T[lang] ? lang : 'en';
+  document.title = t.page;
+  document.getElementById('title').textContent = t.title;
+  document.getElementById('label').textContent = t.label;
+  document.getElementById('open').textContent = t.open;
+  document.getElementById('desktop').textContent = t.desktop;
+  var code = (params.get('code') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
+  document.getElementById('code').textContent = code;
+  document.getElementById('open').href = 'wavora://together?code=' + code;
+</script>

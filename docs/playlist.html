@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wavora</title>
+<style>body{font-family:system-ui,sans-serif;background:#14121b;color:#fff;text-align:center;padding:40px 20px}a,button{display:inline-block;margin:12px;padding:14px 28px;border:0;border-radius:30px;background:#7c4dff;color:#fff;text-decoration:none;font-size:1rem}</style>
+<h2 id="title"></h2>
+<a id="open" href="#"></a><br>
+<button id="copy"></button>
+<p id="desktop"></p>
+<script>
+  var T = {
+    es: { page: 'Wavora · Playlist', title: 'Te compartieron una playlist de Wavora', open: 'Abrir en Wavora', copy: 'Copiar enlace (para PC)', desktop: 'En PC: Wavora › Importar playlist › pegá el enlace.' },
+    en: { page: 'Wavora · Playlist', title: 'Someone shared a Wavora playlist with you', open: 'Open in Wavora', copy: 'Copy link (for desktop)', desktop: 'On desktop: Wavora › Import playlist › paste the link.' }
+  };
+  var query = new URLSearchParams(location.search);
+  // Idioma del navegador o del teléfono (la página no puede leer el de la app). ?lang=es|en lo fuerza.
+  var lang = (query.get('lang') || navigator.language || 'en').slice(0, 2).toLowerCase();
+  var t = T[lang] || T.en;
+  document.documentElement.lang = T[lang] ? lang : 'en';
+  document.title = t.page;
+  document.getElementById('title').textContent = t.title;
+  document.getElementById('open').textContent = t.open;
+  document.getElementById('copy').textContent = t.copy;
+  document.getElementById('desktop').textContent = t.desktop;
+  var data = location.hash.slice(1);
+  document.getElementById('open').href = 'wavora://playlist?d=' + data;
+  document.getElementById('copy').onclick = function () { navigator.clipboard.writeText(location.href); this.textContent = '✓'; };
+  try {
+    var b = atob(data.replace(/-/g, '+').replace(/_/g, '/'));
+    var name = decodeURIComponent(escape(b.split('\n')[0]));
+    document.getElementById('title').textContent = '“' + name + '”';
+  } catch (e) {}
+</script>
