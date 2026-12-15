@@ -743,4 +743,25 @@
     <string name="together_copy">Copiar código</string>
     <string name="together_share">Compartir</string>
     <string name="together_invite">Unite a mi sala de Wavora con el código: %1$s</string>
+    <string name="support_wavora_tooltip">Apoyar a Wavora</string>
+    <string name="join_request_banner">%1$s quiere entrar a tu sala</string>
+    <string name="more_options_top">Más</string>
+    <string name="lyrics_tools">Opciones de letra</string>
+    <string name="download_failed_banner">No se pudo descargar «%1$s». Revisá tu conexión y probá de nuevo.</string>
+    <string name="retry_download">Reintentar</string>
+    <string name="dismiss_banner">Descartar</string>
+    <string name="save_queue">Guardar como playlist</string>
+    <string name="queue_saved">Playlist guardada</string>
+    <string name="queue_playlist_name">Cola %1$s</string>
+    <string name="not_interested_artist">No me interesa este artista</string>
+    <string name="blocked_artists">Artistas ocultos (radio)</string>
+    <string name="unblock">Volver a mostrar</string>
+    <string name="together_reconnecting">Reconectando…</string>
+    <string name="together_copy_link">Copiar enlace</string>
+    <string name="no_blocked_artists">No tenés artistas ocultos. Para ocultar uno, abrí el menú de una canción y tocá «No me interesa este artista».</string>
+    <string name="share_playlist">Compartir playlist</string>
+    <string name="share_playlist_text">Escuchá mi playlist «%1$s» en Wavora:</string>
+    <string name="share_playlist_cut">(primeras %1$d canciones)</string>
+    <string name="import_shared_title">Importar playlist compartida</string>
+    <string name="import_link_detected">Playlist compartida: %1$d canciones</string>
 </resources>

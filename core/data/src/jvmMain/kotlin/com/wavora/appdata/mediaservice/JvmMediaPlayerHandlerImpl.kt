@@ -1,5 +1,6 @@
 package com.wavora.appdata.mediaservice
 
+import com.wavora.domain.mediaservice.handler.BlockedArtists
 import com.wavora.common.ASC
 import com.wavora.common.CUSTOM_ORDER
 import com.wavora.common.Config.ALBUM_CLICK
@@ -1082,8 +1083,8 @@ class JvmMediaPlayerHandlerImpl(
                         duration = player.duration
                     }
                     val remaining = (duration - player.currentPosition).coerceAtLeast(0L)
-                    delay(remaining)
-                    player.pause()
+                    delay((remaining - SLEEP_FADE_MS).coerceAtLeast(0L))
+                    player.fadeOutAndPause()
                     _sleepTimerState.update {
                         it.copy(isDone = true, timeRemaining = 0)
                     }
@@ -1093,13 +1094,14 @@ class JvmMediaPlayerHandlerImpl(
                     }
                     var count = minutes
                     while (count > 0) {
-                        delay(60 * 1000L)
+                        // El último minuto termina antes para dejar lugar a la bajada de volumen.
+                        delay(if (count == 1) 60 * 1000L - SLEEP_FADE_MS else 60 * 1000L)
                         count--
                         _sleepTimerState.update {
                             it.copy(isDone = false, timeRemaining = count)
                         }
                     }
-                    player.pause()
+                    player.fadeOutAndPause()
                     _sleepTimerState.update {
                         it.copy(isDone = true, timeRemaining = 0)
                     }
@@ -1430,7 +1432,7 @@ class JvmMediaPlayerHandlerImpl(
                             val list = response?.first
                             if (list != null) {
                                 Logger.w(TAG, "Check loadMore response $response")
-                                loadMoreCatalog(list)
+                                loadMoreCatalog(if (playlistId.startsWith("RD")) BlockedArtists.filter(dataStoreManager, list) else list)
                                 _queueData.update {
                                     it.copy(
                                         data =
@@ -1515,7 +1517,7 @@ class JvmMediaPlayerHandlerImpl(
             songRepository.getRelatedData(videoId).collect { response ->
                 when (response) {
                     is Resource.Success -> {
-                        loadMoreCatalog(response.data?.first?.toCollection(arrayListOf()) ?: arrayListOf())
+                        loadMoreCatalog(BlockedArtists.filter(dataStoreManager, response.data?.first.orEmpty()))
                         _queueData.update {
                             it.copy(
                                 data =

@@ -1,5 +1,9 @@
 package com.wavora.app.ui.screen.home
 
+import com.wavora.domain.manager.DataStoreManager
+import androidx.compose.runtime.LaunchedEffect
+import org.koin.compose.koinInject
+import com.wavora.app.ui.component.NOTIFICATIONS_SEEN_KEY
 import com.wavora.app.ui.component.AnnouncementList
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.MarqueeAnimationMode
@@ -84,6 +88,11 @@ fun NotificationScreen(
                 }
             },
         )
+        // Al abrir la pantalla, lo que había queda como visto y el círculo rojo desaparece.
+        val seenStore = koinInject<DataStoreManager>()
+        LaunchedEffect(listNotification) {
+            listNotification?.maxOfOrNull { it.time }?.let { seenStore.putString(NOTIFICATIONS_SEEN_KEY, it.toString()) }
+        }
         AnnouncementList()
         Crossfade(targetState = listNotification) {
             if (it == null) {

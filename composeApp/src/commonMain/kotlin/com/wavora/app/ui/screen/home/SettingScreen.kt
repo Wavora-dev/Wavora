@@ -1,5 +1,7 @@
 package com.wavora.app.ui.screen.home
 
+import wavora.composeapp.generated.resources.blocked_artists
+import com.wavora.app.ui.component.BlockedArtistsSetting
 import wavora.composeapp.generated.resources.close
 import wavora.composeapp.generated.resources.ui_custom_base_url
 import wavora.composeapp.generated.resources.ui_custom_headers
@@ -639,6 +641,7 @@ fun SettingScreen(
             "scrobbling" to stringResource(Res.string.scrobbling) + " last.fm lastfm",
             "about_us" to stringResource(Res.string.about_us) + " " + stringResource(Res.string.version) + " " + stringResource(Res.string.auto_check_for_update) + " " + stringResource(Res.string.check_for_update) + " " + stringResource(Res.string.author),
             "together" to stringResource(Res.string.together) + " listen together sala amigos",
+            "blocked_artists" to stringResource(Res.string.blocked_artists) + " artista bloquear",
             "import" to stringResource(Res.string.import_playlist) + " spotify csv",
             "audio_output" to stringResource(Res.string.audio_output) + " parlantes auriculares speakers",
         )
@@ -934,196 +937,6 @@ fun SettingScreen(
                 )
             }
         }
-        section("proxy") {
-            Crossfade(usingProxy) { it ->
-                if (it) {
-                    Column {
-                        SettingItem(
-                            title = stringResource(Res.string.proxy_type),
-                            subtitle =
-                                when (proxyType) {
-                                    DataStoreManager.ProxyType.PROXY_TYPE_HTTP -> stringResource(Res.string.http)
-                                    DataStoreManager.ProxyType.PROXY_TYPE_SOCKS -> stringResource(Res.string.socks)
-                                },
-                            onClick = {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = proxyTypeLabel,
-                                        selectOne =
-                                            SettingAlertState.SelectData(
-                                                listSelect =
-                                                    listOf(
-                                                        (proxyType == DataStoreManager.ProxyType.PROXY_TYPE_HTTP) to
-                                                            http,
-                                                        (proxyType == DataStoreManager.ProxyType.PROXY_TYPE_SOCKS) to
-                                                            socks,
-                                                    ),
-                                            ),
-                                        confirm =
-                                            change to { state ->
-                                                viewModel.setProxy(
-                                                    if (state.selectOne?.getSelected() == socks) {
-                                                        DataStoreManager.ProxyType.PROXY_TYPE_SOCKS
-                                                    } else {
-                                                        DataStoreManager.ProxyType.PROXY_TYPE_HTTP
-                                                    },
-                                                    proxyHost,
-                                                    proxyPort,
-                                                )
-                                            },
-                                        dismiss = cancel,
-                                    ),
-                                )
-                            },
-                        )
-                        SettingItem(
-                            title = stringResource(Res.string.proxy_host),
-                            subtitle = proxyHostLabel,
-                            onClick = {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = proxyHostLabel,
-                                        message = proxyHostMessage,
-                                        textField =
-                                            SettingAlertState.TextFieldData(
-                                                label = proxyHostLabel,
-                                                value = proxyHost,
-                                                verifyCodeBlock = {
-                                                    isValidProxyHost(it) to invalidHost
-                                                },
-                                            ),
-                                        confirm =
-                                            change to { state ->
-                                                viewModel.setProxy(
-                                                    proxyType,
-                                                    state.textField?.value ?: "",
-                                                    proxyPort,
-                                                )
-                                            },
-                                        dismiss = cancel,
-                                    ),
-                                )
-                            },
-                        )
-                        SettingItem(
-                            title = stringResource(Res.string.proxy_port),
-                            subtitle = proxyPort.toString(),
-                            onClick = {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = proxyPortLabel,
-                                        message = proxyPortMessage,
-                                        textField =
-                                            SettingAlertState.TextFieldData(
-                                                label = proxyPortLabel,
-                                                value = proxyPort.toString(),
-                                                verifyCodeBlock = {
-                                                    (it.toIntOrNull() != null) to invalidPort
-                                                },
-                                            ),
-                                        confirm =
-                                            change to { state ->
-                                                viewModel.setProxy(
-                                                    proxyType,
-                                                    proxyHost,
-                                                    state.textField?.value?.toIntOrNull() ?: 0,
-                                                )
-                                            },
-                                        dismiss = cancel,
-                                    ),
-                                )
-                            },
-                        )
-                        SettingItem(
-                            title = stringResource(Res.string.proxy_username),
-                            subtitle = proxyUsernameLabel,
-                            onClick = {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = proxyUsernameLabel,
-                                        message = proxyUsernameMessage,
-                                        textField =
-                                            SettingAlertState.TextFieldData(
-                                                label = proxyUsernameLabel,
-                                                value = proxyUsername,
-                                            ),
-                                        confirm =
-                                            change to { state ->
-                                                viewModel.setProxyCredentials(
-                                                    state.textField?.value ?: "",
-                                                    proxyPassword,
-                                                )
-                                            },
-                                        dismiss = cancel,
-                                    ),
-                                )
-                            },
-                        )
-                        SettingItem(
-                            title = stringResource(Res.string.proxy_password),
-                            subtitle =
-                                if (proxyPassword.isEmpty()) {
-                                    ""
-                                } else {
-                                    "\u2022".repeat(proxyPassword.length)
-                                },
-                            onClick = {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = proxyPasswordLabel,
-                                        message = proxyPasswordMessage,
-                                        textField =
-                                            SettingAlertState.TextFieldData(
-                                                label = proxyPasswordLabel,
-                                                value = proxyPassword,
-                                            ),
-                                        confirm =
-                                            change to { state ->
-                                                viewModel.setProxyCredentials(
-                                                    proxyUsername,
-                                                    state.textField?.value ?: "",
-                                                )
-                                            },
-                                        dismiss = cancel,
-                                    ),
-                                )
-                            },
-                        )
-                    }
-                }
-            }
-        }
-        if (getPlatform() == Platform.Android) {
-            section("audio") {
-                Column {
-                    Text(
-                        text = stringResource(Res.string.audio),
-                        style = LocalAppTypography.current.labelMedium,
-                        color = white,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.normalize_volume),
-                        subtitle = stringResource(Res.string.balance_media_loudness),
-                        switch = (normalizeVolume to { viewModel.setNormalizeVolume(it) }),
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.skip_silent),
-                        subtitle = stringResource(Res.string.skip_no_music_part),
-                        switch = (skipSilent to { viewModel.setSkipSilent(it) }),
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.open_system_equalizer),
-                        subtitle = stringResource(Res.string.use_your_system_equalizer),
-                        onClick = {
-                            coroutineScope.launch {
-                                resultLauncher.launch()
-                            }
-                        },
-                    )
-                }
-            }
-        }
         section("playback") {
             Column {
                 Text(
@@ -1157,6 +970,37 @@ fun SettingScreen(
             }
         }
         // Crossfade Settings (all platforms)
+        if (getPlatform() == Platform.Android) {
+            section("audio") {
+                Column {
+                    Text(
+                        text = stringResource(Res.string.audio),
+                        style = LocalAppTypography.current.labelMedium,
+                        color = white,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.normalize_volume),
+                        subtitle = stringResource(Res.string.balance_media_loudness),
+                        switch = (normalizeVolume to { viewModel.setNormalizeVolume(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.skip_silent),
+                        subtitle = stringResource(Res.string.skip_no_music_part),
+                        switch = (skipSilent to { viewModel.setSkipSilent(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.open_system_equalizer),
+                        subtitle = stringResource(Res.string.use_your_system_equalizer),
+                        onClick = {
+                            coroutineScope.launch {
+                                resultLauncher.launch()
+                            }
+                        },
+                    )
+                }
+            }
+        }
         section("crossfade_settings") {
             Column {
                 SettingItem(
@@ -1232,6 +1076,25 @@ fun SettingScreen(
                         }
                     }
                 }
+            }
+        }
+        section("equalizer") {
+            SettingItem(
+                title = stringResource(Res.string.equalizer),
+                subtitle = stringResource(Res.string.equalizer_enable),
+                onClick = {
+                    navController.navigate(EqualizerDestination)
+                },
+            )
+        }
+        // AUDIT NOTE: Scrobbling ya no está atado a Desktop - CrossfadeExoPlayerAdapter
+        // (Android) también implementa supportsScrobbling()/loginToLastFm() ahora.
+        // Se deja SIEMPRE visible (en vez de chequear la plataforma acá) porque
+        // ScrobblingScreen ya maneja el caso "no soportado" con su propio mensaje si
+        // algún día corre en una plataforma sin soporte (ej. iOS, todavía no implementado).
+        if (getPlatform() == Platform.Desktop) {
+            section("audio_output") {
+                AudioOutputSetting()
             }
         }
         section("lyrics") {
@@ -1397,6 +1260,186 @@ fun SettingScreen(
                             ),
                         )
                     },
+                )
+            }
+        }
+        section("blocked_artists") {
+            BlockedArtistsSetting()
+        }
+        section("together") {
+            TogetherSetting()
+        }
+        section("import") {
+            PlaylistImportButton()
+        }
+        section("spotify") {
+            Column {
+                Text(
+                    text = stringResource(Res.string.spotify),
+                    style = LocalAppTypography.current.labelMedium,
+                    color = white,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.log_in_to_spotify),
+                    subtitle =
+                        if (spotifyLoggedIn) {
+                            stringResource(Res.string.logged_in)
+                        } else {
+                            stringResource(Res.string.intro_login_to_spotify)
+                        },
+                    onClick = {
+                        if (spotifyLoggedIn) {
+                            viewModel.setSpotifyLogIn(false)
+                        } else {
+                            navController.navigate(SpotifyLoginDestination)
+                        }
+                    },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.enable_spotify_lyrics),
+                    subtitle = stringResource(Res.string.spotify_lyrícs_info),
+                    switch = (spotifyLyrics to { viewModel.setSpotifyLyrics(it) }),
+                    isEnable = spotifyLoggedIn,
+                    onDisable = {
+                        if (spotifyLyrics) {
+                            viewModel.setSpotifyLyrics(false)
+                        }
+                    },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.enable_canvas),
+                    subtitle = stringResource(Res.string.canvas_info),
+                    switch = (spotifyCanvas to { viewModel.setSpotifyCanvas(it) }),
+                    isEnable = spotifyLoggedIn,
+                    onDisable = {
+                        if (spotifyCanvas) {
+                            viewModel.setSpotifyCanvas(false)
+                        }
+                    },
+                )
+            }
+        }
+        section("discord") {
+            Column {
+                Text(
+                    text = stringResource(Res.string.discord_integration),
+                    style = LocalAppTypography.current.labelMedium,
+                    color = white,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.log_in_to_discord),
+                    subtitle =
+                        if (discordLoggedIn) {
+                            stringResource(Res.string.logged_in)
+                        } else {
+                            stringResource(Res.string.intro_login_to_discord)
+                        },
+                    onClick = {
+                        if (discordLoggedIn) {
+                            viewModel.logOutDiscord()
+                        } else {
+                            navController.navigate(DiscordLoginDestination)
+                        }
+                    },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.enable_rich_presence),
+                    subtitle = stringResource(Res.string.rich_presence_info),
+                    switch = (richPresenceEnabled to { viewModel.setDiscordRichPresenceEnabled(it) }),
+                    isEnable = discordLoggedIn,
+                    onDisable = {
+                        if (discordLoggedIn) {
+                            viewModel.setDiscordRichPresenceEnabled(false)
+                        }
+                    },
+                )
+            }
+        }
+        section("scrobbling") {
+            SettingItem(
+                title = stringResource(Res.string.scrobbling),
+                subtitle = "Last.fm / ListenBrainz",
+                onClick = {
+                    navController.navigate(ScrobblingDestination)
+                },
+            )
+        }
+        section("sponsor_block") {
+            Column {
+                Text(
+                    text = stringResource(Res.string.sponsorBlock),
+                    style = LocalAppTypography.current.labelMedium,
+                    color = white,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.enable_sponsor_block),
+                    subtitle = stringResource(Res.string.skip_sponsor_part_of_video),
+                    switch = (enableSponsorBlock to { viewModel.setSponsorBlockEnabled(it) }),
+                )
+                val listName =
+                    SponsorBlockType.toList().map { it.displayString() }
+                SettingItem(
+                    title = stringResource(Res.string.categories_sponsor_block),
+                    subtitle = stringResource(Res.string.what_segments_will_be_skipped),
+                    onClick = {
+                        viewModel.setAlertData(
+                            SettingAlertState(
+                                title = categoriesSponsorBlock,
+                                multipleSelect =
+                                    SettingAlertState.SelectData(
+                                        listSelect =
+                                            listName
+                                                .mapIndexed { index, item ->
+                                                    (
+                                                        skipSegments?.contains(
+                                                            SponsorBlockType.toList().getOrNull(index)?.value,
+                                                        ) == true
+                                                    ) to item
+                                                }.also {
+                                                    Logger.w("SettingScreen", "SettingAlertState: $skipSegments")
+                                                    Logger.w("SettingScreen", "SettingAlertState: $it")
+                                                },
+                                    ),
+                                confirm =
+                                    save to { state ->
+                                        viewModel.setSponsorBlockCategories(
+                                            state.multipleSelect
+                                                ?.getListSelected()
+                                                ?.map { selected ->
+                                                    listName.indexOf(selected)
+                                                }?.mapNotNull { s ->
+                                                    SponsorBlockType.toList().getOrNull(s).let {
+                                                        it?.value
+                                                    }
+                                                }?.toCollection(ArrayList()) ?: arrayListOf(),
+                                        )
+                                    },
+                                dismiss = cancel,
+                            ),
+                        )
+                    },
+                    isEnable = enableSponsorBlock,
+                )
+                val beforeUrl = stringResource(Res.string.sponsor_block_intro).substringBefore("https://sponsor.ajay.app/")
+                val afterUrl = stringResource(Res.string.sponsor_block_intro).substringAfter("https://sponsor.ajay.app/")
+                Text(
+                    buildAnnotatedString {
+                        append(beforeUrl)
+                        withLink(
+                            LinkAnnotation.Url(
+                                "https://sponsor.ajay.app/",
+                                TextLinkStyles(style = SpanStyle(color = md_theme_dark_primary)),
+                            ),
+                        ) {
+                            append("https://sponsor.ajay.app/")
+                        }
+                        append(afterUrl)
+                    },
+                    style = LocalAppTypography.current.bodySmall,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                 )
             }
         }
@@ -1569,168 +1612,6 @@ fun SettingScreen(
                             viewModel.setAITranslation(false)
                         }
                     },
-                )
-            }
-        }
-        section("spotify") {
-            Column {
-                Text(
-                    text = stringResource(Res.string.spotify),
-                    style = LocalAppTypography.current.labelMedium,
-                    color = white,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-                SettingItem(
-                    title = stringResource(Res.string.log_in_to_spotify),
-                    subtitle =
-                        if (spotifyLoggedIn) {
-                            stringResource(Res.string.logged_in)
-                        } else {
-                            stringResource(Res.string.intro_login_to_spotify)
-                        },
-                    onClick = {
-                        if (spotifyLoggedIn) {
-                            viewModel.setSpotifyLogIn(false)
-                        } else {
-                            navController.navigate(SpotifyLoginDestination)
-                        }
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.enable_spotify_lyrics),
-                    subtitle = stringResource(Res.string.spotify_lyrícs_info),
-                    switch = (spotifyLyrics to { viewModel.setSpotifyLyrics(it) }),
-                    isEnable = spotifyLoggedIn,
-                    onDisable = {
-                        if (spotifyLyrics) {
-                            viewModel.setSpotifyLyrics(false)
-                        }
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.enable_canvas),
-                    subtitle = stringResource(Res.string.canvas_info),
-                    switch = (spotifyCanvas to { viewModel.setSpotifyCanvas(it) }),
-                    isEnable = spotifyLoggedIn,
-                    onDisable = {
-                        if (spotifyCanvas) {
-                            viewModel.setSpotifyCanvas(false)
-                        }
-                    },
-                )
-            }
-        }
-        section("discord") {
-            Column {
-                Text(
-                    text = stringResource(Res.string.discord_integration),
-                    style = LocalAppTypography.current.labelMedium,
-                    color = white,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-                SettingItem(
-                    title = stringResource(Res.string.log_in_to_discord),
-                    subtitle =
-                        if (discordLoggedIn) {
-                            stringResource(Res.string.logged_in)
-                        } else {
-                            stringResource(Res.string.intro_login_to_discord)
-                        },
-                    onClick = {
-                        if (discordLoggedIn) {
-                            viewModel.logOutDiscord()
-                        } else {
-                            navController.navigate(DiscordLoginDestination)
-                        }
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.enable_rich_presence),
-                    subtitle = stringResource(Res.string.rich_presence_info),
-                    switch = (richPresenceEnabled to { viewModel.setDiscordRichPresenceEnabled(it) }),
-                    isEnable = discordLoggedIn,
-                    onDisable = {
-                        if (discordLoggedIn) {
-                            viewModel.setDiscordRichPresenceEnabled(false)
-                        }
-                    },
-                )
-            }
-        }
-        section("sponsor_block") {
-            Column {
-                Text(
-                    text = stringResource(Res.string.sponsorBlock),
-                    style = LocalAppTypography.current.labelMedium,
-                    color = white,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-                SettingItem(
-                    title = stringResource(Res.string.enable_sponsor_block),
-                    subtitle = stringResource(Res.string.skip_sponsor_part_of_video),
-                    switch = (enableSponsorBlock to { viewModel.setSponsorBlockEnabled(it) }),
-                )
-                val listName =
-                    SponsorBlockType.toList().map { it.displayString() }
-                SettingItem(
-                    title = stringResource(Res.string.categories_sponsor_block),
-                    subtitle = stringResource(Res.string.what_segments_will_be_skipped),
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = categoriesSponsorBlock,
-                                multipleSelect =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            listName
-                                                .mapIndexed { index, item ->
-                                                    (
-                                                        skipSegments?.contains(
-                                                            SponsorBlockType.toList().getOrNull(index)?.value,
-                                                        ) == true
-                                                    ) to item
-                                                }.also {
-                                                    Logger.w("SettingScreen", "SettingAlertState: $skipSegments")
-                                                    Logger.w("SettingScreen", "SettingAlertState: $it")
-                                                },
-                                    ),
-                                confirm =
-                                    save to { state ->
-                                        viewModel.setSponsorBlockCategories(
-                                            state.multipleSelect
-                                                ?.getListSelected()
-                                                ?.map { selected ->
-                                                    listName.indexOf(selected)
-                                                }?.mapNotNull { s ->
-                                                    SponsorBlockType.toList().getOrNull(s).let {
-                                                        it?.value
-                                                    }
-                                                }?.toCollection(ArrayList()) ?: arrayListOf(),
-                                        )
-                                    },
-                                dismiss = cancel,
-                            ),
-                        )
-                    },
-                    isEnable = enableSponsorBlock,
-                )
-                val beforeUrl = stringResource(Res.string.sponsor_block_intro).substringBefore("https://sponsor.ajay.app/")
-                val afterUrl = stringResource(Res.string.sponsor_block_intro).substringAfter("https://sponsor.ajay.app/")
-                Text(
-                    buildAnnotatedString {
-                        append(beforeUrl)
-                        withLink(
-                            LinkAnnotation.Url(
-                                "https://sponsor.ajay.app/",
-                                TextLinkStyles(style = SpanStyle(color = md_theme_dark_primary)),
-                            ),
-                        ) {
-                            append("https://sponsor.ajay.app/")
-                        }
-                        append(afterUrl)
-                    },
-                    style = LocalAppTypography.current.bodySmall,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                 )
             }
         }
@@ -2188,42 +2069,167 @@ fun SettingScreen(
         // implementación (ej. iOS, todavía no implementado).
         // v2.3: Rendimiento (PC) - aceleración por hardware, teclas multimedia,
         // atajos y modo diagnóstico. Solo Desktop dibuja algo acá.
+        section("proxy") {
+            Crossfade(usingProxy) { it ->
+                if (it) {
+                    Column {
+                        SettingItem(
+                            title = stringResource(Res.string.proxy_type),
+                            subtitle =
+                                when (proxyType) {
+                                    DataStoreManager.ProxyType.PROXY_TYPE_HTTP -> stringResource(Res.string.http)
+                                    DataStoreManager.ProxyType.PROXY_TYPE_SOCKS -> stringResource(Res.string.socks)
+                                },
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = proxyTypeLabel,
+                                        selectOne =
+                                            SettingAlertState.SelectData(
+                                                listSelect =
+                                                    listOf(
+                                                        (proxyType == DataStoreManager.ProxyType.PROXY_TYPE_HTTP) to
+                                                            http,
+                                                        (proxyType == DataStoreManager.ProxyType.PROXY_TYPE_SOCKS) to
+                                                            socks,
+                                                    ),
+                                            ),
+                                        confirm =
+                                            change to { state ->
+                                                viewModel.setProxy(
+                                                    if (state.selectOne?.getSelected() == socks) {
+                                                        DataStoreManager.ProxyType.PROXY_TYPE_SOCKS
+                                                    } else {
+                                                        DataStoreManager.ProxyType.PROXY_TYPE_HTTP
+                                                    },
+                                                    proxyHost,
+                                                    proxyPort,
+                                                )
+                                            },
+                                        dismiss = cancel,
+                                    ),
+                                )
+                            },
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.proxy_host),
+                            subtitle = proxyHostLabel,
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = proxyHostLabel,
+                                        message = proxyHostMessage,
+                                        textField =
+                                            SettingAlertState.TextFieldData(
+                                                label = proxyHostLabel,
+                                                value = proxyHost,
+                                                verifyCodeBlock = {
+                                                    isValidProxyHost(it) to invalidHost
+                                                },
+                                            ),
+                                        confirm =
+                                            change to { state ->
+                                                viewModel.setProxy(
+                                                    proxyType,
+                                                    state.textField?.value ?: "",
+                                                    proxyPort,
+                                                )
+                                            },
+                                        dismiss = cancel,
+                                    ),
+                                )
+                            },
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.proxy_port),
+                            subtitle = proxyPort.toString(),
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = proxyPortLabel,
+                                        message = proxyPortMessage,
+                                        textField =
+                                            SettingAlertState.TextFieldData(
+                                                label = proxyPortLabel,
+                                                value = proxyPort.toString(),
+                                                verifyCodeBlock = {
+                                                    (it.toIntOrNull() != null) to invalidPort
+                                                },
+                                            ),
+                                        confirm =
+                                            change to { state ->
+                                                viewModel.setProxy(
+                                                    proxyType,
+                                                    proxyHost,
+                                                    state.textField?.value?.toIntOrNull() ?: 0,
+                                                )
+                                            },
+                                        dismiss = cancel,
+                                    ),
+                                )
+                            },
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.proxy_username),
+                            subtitle = proxyUsernameLabel,
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = proxyUsernameLabel,
+                                        message = proxyUsernameMessage,
+                                        textField =
+                                            SettingAlertState.TextFieldData(
+                                                label = proxyUsernameLabel,
+                                                value = proxyUsername,
+                                            ),
+                                        confirm =
+                                            change to { state ->
+                                                viewModel.setProxyCredentials(
+                                                    state.textField?.value ?: "",
+                                                    proxyPassword,
+                                                )
+                                            },
+                                        dismiss = cancel,
+                                    ),
+                                )
+                            },
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.proxy_password),
+                            subtitle =
+                                if (proxyPassword.isEmpty()) {
+                                    ""
+                                } else {
+                                    "\u2022".repeat(proxyPassword.length)
+                                },
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = proxyPasswordLabel,
+                                        message = proxyPasswordMessage,
+                                        textField =
+                                            SettingAlertState.TextFieldData(
+                                                label = proxyPasswordLabel,
+                                                value = proxyPassword,
+                                            ),
+                                        confirm =
+                                            change to { state ->
+                                                viewModel.setProxyCredentials(
+                                                    proxyUsername,
+                                                    state.textField?.value ?: "",
+                                                )
+                                            },
+                                        dismiss = cancel,
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
         section("desktop_performance") {
             PlatformPerformanceSettings()
-        }
-        section("equalizer") {
-            SettingItem(
-                title = stringResource(Res.string.equalizer),
-                subtitle = stringResource(Res.string.equalizer_enable),
-                onClick = {
-                    navController.navigate(EqualizerDestination)
-                },
-            )
-        }
-        // AUDIT NOTE: Scrobbling ya no está atado a Desktop - CrossfadeExoPlayerAdapter
-        // (Android) también implementa supportsScrobbling()/loginToLastFm() ahora.
-        // Se deja SIEMPRE visible (en vez de chequear la plataforma acá) porque
-        // ScrobblingScreen ya maneja el caso "no soportado" con su propio mensaje si
-        // algún día corre en una plataforma sin soporte (ej. iOS, todavía no implementado).
-        section("scrobbling") {
-            SettingItem(
-                title = stringResource(Res.string.scrobbling),
-                subtitle = "Last.fm / ListenBrainz",
-                onClick = {
-                    navController.navigate(ScrobblingDestination)
-                },
-            )
-        }
-        section("together") {
-            TogetherSetting()
-        }
-        section("import") {
-            PlaylistImportButton()
-        }
-        if (getPlatform() == Platform.Desktop) {
-            section("audio_output") {
-                AudioOutputSetting()
-            }
         }
         section("about_us") {
             Column {

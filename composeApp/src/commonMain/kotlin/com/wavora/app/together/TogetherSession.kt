@@ -38,6 +38,7 @@ data class TogetherUser(val id: String, val name: String)
 
 data class TogetherState(
     val connecting: Boolean = false,
+    val reconnecting: Boolean = false,
     val roomCode: String = "",
     val isHost: Boolean = false,
     val users: List<TogetherUser> = emptyList(),
@@ -82,6 +83,11 @@ object TogetherSession {
     // Última canción que el anfitrión anunció al servidor.
     private var announcedId = ""
 
+    // Permite volver a la misma sala si se corta la conexión (cambio de wifi a datos, etc.).
+    private var sessionToken = ""
+    private var attempts = 0
+    private const val MAX_ATTEMPTS = 8
+
     @OptIn(ExperimentalTime::class)
     private fun now() = Clock.System.now().toEpochMilliseconds()
 
@@ -104,6 +110,8 @@ object TogetherSession {
     fun leave() {
         send("leave_room")
         outbox.close()
+        sessionToken = ""
+        if (mutableState.value.reconnecting) connection?.cancel()
         hostJob?.cancel()
         guestJob?.cancel()
         loadJob?.cancel()
@@ -127,52 +135,83 @@ object TogetherSession {
         loadJob?.cancel()
         announcedId = ""
         hostTrackId = ""
-        val queue = Channel<ByteArray>(Channel.UNLIMITED)
-        outbox = queue
+        sessionToken = ""
+        attempts = 0
+        var queue = newQueue(type, payload)
         mutableState.value = TogetherState(connecting = true)
-        queue.trySend(Wire.capabilities("Wavora/${VersionManager.getVersionName()}"))
-        queue.trySend(Wire.encode(type, payload))
         connection =
             scope.launch {
-                val client = HttpClient(CIO) { install(WebSockets) }
-                var error = ""
-                try {
-                    client.webSocket(SERVER, request = { header("User-Agent", "Wavora/${VersionManager.getVersionName()}") }) {
-                        val socket: DefaultClientWebSocketSession = this
-                        val writer =
-                            launch {
-                                for (data in queue) socket.send(Frame.Binary(true, data))
-                                socket.close() // salida voluntaria, después de vaciar la cola
-                            }
-                        val pinger =
-                            launch {
-                                while (true) {
-                                    queue.trySend(Wire.encode("ping", proto { number(1, now()) }))
-                                    delay(10_000)
-                                }
-                            }
-                        for (frame in socket.incoming) {
-                            if (frame is Frame.Binary) {
-                                Wire.decode(frame.readBytes())?.let { handle(it, player, songs) }
-                            }
-                        }
-                        pinger.cancel()
-                        writer.cancel()
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    error = e.message ?: "?"
-                } finally {
-                    client.close()
-                }
-                // Si la conexión se cortó sola (no por "salir"), se avisa.
-                if (outbox === queue && !queue.isClosedForSend) {
+                while (true) {
+                    val error = runSocket(queue, player, songs)
+                    // Salida voluntaria o conexión reemplazada: no hay nada que recuperar.
+                    if (outbox !== queue || queue.isClosedForSend) return@launch
                     hostJob?.cancel()
                     guestJob?.cancel()
-                    mutableState.value = TogetherState(message = error.ifEmpty { "connection closed" })
+                    if (sessionToken.isEmpty() || attempts >= MAX_ATTEMPTS) {
+                        mutableState.value = TogetherState(message = error.ifEmpty { "connection closed" })
+                        return@launch
+                    }
+                    attempts++
+                    mutableState.update { it.copy(reconnecting = true) }
+                    delay((attempts * 2000L).coerceAtMost(10_000L))
+                    queue = newQueue("reconnect", proto { string(1, sessionToken) })
                 }
             }
+    }
+
+    private fun newQueue(
+        type: String,
+        payload: ByteArray,
+    ): Channel<ByteArray> {
+        val queue = Channel<ByteArray>(Channel.UNLIMITED)
+        outbox = queue
+        queue.trySend(Wire.capabilities("Wavora/${VersionManager.getVersionName()}"))
+        queue.trySend(Wire.encode(type, payload))
+        return queue
+    }
+
+    /** Atiende una conexión hasta que se cierra; devuelve el error, o "" si cerró sin error. */
+    private suspend fun runSocket(
+        queue: Channel<ByteArray>,
+        player: MediaPlayerHandler,
+        songs: SongRepository,
+    ): String {
+        val client = HttpClient(CIO) { install(WebSockets) }
+        var error = ""
+        try {
+            client.webSocket(SERVER, request = { header("User-Agent", "Wavora/${VersionManager.getVersionName()}") }) {
+                val socket: DefaultClientWebSocketSession = this
+                val writer =
+                    launch {
+                        for (data in queue) socket.send(Frame.Binary(true, data))
+                        socket.close() // salida voluntaria, después de vaciar la cola
+                    }
+                val pinger =
+                    launch {
+                        while (true) {
+                            queue.trySend(Wire.encode("ping", proto { number(1, now()) }))
+                            delay(10_000)
+                        }
+                    }
+                try {
+                    for (frame in socket.incoming) {
+                        if (frame is Frame.Binary) {
+                            Wire.decode(frame.readBytes())?.let { handle(it, player, songs) }
+                        }
+                    }
+                } finally {
+                    pinger.cancel()
+                    writer.cancel()
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message ?: "?"
+        } finally {
+            client.close()
+        }
+        return error
     }
 
     private fun handle(
@@ -184,11 +223,41 @@ object TogetherSession {
         when (envelope.type) {
             "room_created" -> {
                 myId = p.string(2)
+                sessionToken = p.string(3)
                 mutableState.update { it.copy(connecting = false, roomCode = p.string(1), isHost = true) }
                 startHosting(player)
             }
+            "reconnected" -> {
+                attempts = 0
+                myId = p.string(2)
+                val room = p.message(3)
+                val isHost = p.flag(4)
+                mutableState.update {
+                    it.copy(
+                        connecting = false,
+                        reconnecting = false,
+                        roomCode = p.string(1),
+                        isHost = isHost,
+                        message = "",
+                        users = room?.messages(3).orEmpty().map { u -> TogetherUser(u.string(1), u.string(2)) },
+                    )
+                }
+                if (isHost) {
+                    startHosting(player)
+                } else {
+                    if (room != null) {
+                        trackRevision = room.number(10)
+                        hostPlaying = room.flag(5)
+                        hostPositionMs = room.number(6)
+                        hostTimeMs = room.number(7)
+                        room.message(4)?.let { load(SharedTrack.decode(it), player, songs) }
+                    }
+                    keepInSync(player)
+                }
+            }
             "join_approved" -> {
                 myId = p.string(2)
+                sessionToken = p.string(3)
                 val room = p.message(4)
                 mutableState.update {
                     it.copy(
@@ -235,6 +304,9 @@ object TogetherSession {
             "error" ->
                 if (p.string(1) == "no_track") {
                     announcedId = "" // el servidor no tiene la canción: se vuelve a anunciar
+                } else if (p.string(1) == "session_not_found") {
+                    leave() // la sala ya no existe
+                    mutableState.value = TogetherState(message = p.string(2))
                 } else {
                     mutableState.update { it.copy(connecting = false, message = p.string(2)) }
                 }

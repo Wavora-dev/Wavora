@@ -1,5 +1,6 @@
 package com.wavora.media3.service.download
 
+import com.wavora.domain.mediaservice.handler.DownloadFailures
 import com.wavora.media3.datasource.ChunkedDataSource
 import com.wavora.media3.datasource.isDownloadedFrom
 import android.content.Context
@@ -308,6 +309,9 @@ internal class DownloadUtils(
                     finalException: Exception?,
                 ) {
                     if (download.state == Download.STATE_FAILED) {
+                        // Los ids de video combinado llevan prefijo; la canción es el id sin él.
+                        DownloadFailures.lastFailedVideoId.value =
+                            download.request.id.removePrefix(MERGING_DATA_TYPE.VIDEO)
                         Logger.e(
                             "Download",
                             "Falló ${download.request.id} (motivo ${download.failureReason}): " +

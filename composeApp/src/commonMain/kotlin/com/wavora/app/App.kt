@@ -1,5 +1,7 @@
 package com.wavora.app
 
+import com.wavora.app.ui.component.AppBanners
+import com.wavora.app.support.SupportPromptEffect
 import com.wavora.app.ui.component.DesktopLibrarySidebar
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -265,6 +267,12 @@ fun App(
                 Logger.d("MainActivity", "wavora.org deep link, appPath: $appPath")
                 viewModel.setIntent(null)
                 when (appPath) {
+                    "together" -> {
+                        data.getQueryParameter("code")?.let {
+                            com.wavora.app.together.TogetherInvite.pendingCode.value = it.uppercase()
+                        }
+                    }
+
                     "watch" -> {
                         data.getQueryParameter("v")?.let { videoId ->
                             viewModel.loadSharedMediaItem(videoId)
@@ -272,6 +280,11 @@ fun App(
                     }
 
                     "playlist" -> {
+                        data.getQueryParameter("d")?.let { code ->
+                            com.wavora.app.playlistimport.PlaylistShare.decode(code)?.let {
+                                com.wavora.app.playlistimport.SharedPlaylistInbox.pending.value = it
+                            }
+                        }
                         data.getQueryParameter("list")?.let { playlistId ->
                             if (playlistId.startsWith("OLAK5uy_")) {
                                 navController.navigate(AlbumDestination(browseId = playlistId))
@@ -401,6 +414,7 @@ fun App(
 
     var shouldShowCafecitoDialog by rememberSaveable { mutableStateOf(false) }
     var showOnboarding by rememberSaveable { mutableStateOf(false) }
+    val onboardingScope = rememberCoroutineScope()
     var showNotificationPermissionPrimer by rememberSaveable { mutableStateOf(false) }
     val openAppTime by viewModel.openAppTime.collectAsStateWithLifecycle()
 
@@ -409,7 +423,7 @@ fun App(
     // the notification-permission ask) is deliberately spaced out below so a brand-new
     // user only ever deals with one thing at a time.
     LaunchedEffect(openAppTime) {
-        if (openAppTime == 1) {
+        if (openAppTime == 1 && viewModel.getString("onboarding_done") != "true") {
             showOnboarding = true
             // OnboardingScreen renders inside the Scaffold's content slot, which
             // paints BEHIND the bottomBar slot — without this, the app's own
@@ -424,15 +438,12 @@ fun App(
         }
     }
 
-    // Cafecito "support the app" ask — moved off the first-launch moment entirely.
-    // Asking for money before the user has even played a song reads as tone-deaf; asking
-    // after a handful of real sessions (and once onboarding + permission priming are long
-    // done) respects the moment instead of competing with it.
-    LaunchedEffect(openAppTime) {
-        if (openAppTime == 7) {
-            shouldShowCafecitoDialog = true
-        }
-    }
+    // Cartel de apoyo (Patreon): ver SupportPrompt para la frecuencia. No sale en la primera
+    // sesión ni junto con el pedido de estrella.
+    SupportPromptEffect(
+        canShow = !showOnboarding && openAppTime > 1 && openAppTime % 10 != 0,
+        onShow = { shouldShowCafecitoDialog = true },
+    )
 
     AppTheme {
         Scaffold(
@@ -639,6 +650,7 @@ fun App(
                 if (showOnboarding) {
                     OnboardingScreen(
                         onFinish = {
+                            onboardingScope.launch { viewModel.putString("onboarding_done", "true") }
                             showOnboarding = false
                             isNavBarVisible = true
                             // Only once the user has actually finished meeting the app do we
@@ -977,6 +989,8 @@ fun App(
                         },
                     )
                 }
+
+                AppBanners()
 
                 if (shouldShowCafecitoDialog) {
                     AlertDialog(

@@ -1,5 +1,12 @@
 package com.wavora.app.ui.component
 
+import com.wavora.domain.repository.CommonRepository
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.datetime.LocalDateTime
 import com.wavora.app.announcements.forLanguage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -55,14 +62,51 @@ fun AnnouncementList() {
     }
 }
 
-/** Punto rojo sobre la campana cuando hay avisos sin leer. */
+/**
+ * Círculo rojo con la cantidad de novedades sin leer: avisos de Wavora + nuevos lanzamientos de
+ * artistas seguidos. Desaparece al abrir la pantalla de la campana.
+ */
 @Composable
-fun AnnouncementDot(modifier: Modifier = Modifier) {
-    val items by AnnouncementCenter.items.collectAsState()
+fun NotificationBadge(modifier: Modifier = Modifier) {
     val dataStore = koinInject<DataStoreManager>()
+    val commonRepository = koinInject<CommonRepository>()
+    val items by AnnouncementCenter.items.collectAsState()
     val read by remember { dataStore.getString(AnnouncementCenter.readKey()) }.collectAsState(initial = null)
+    val lastSeen by remember { dataStore.getString(NOTIFICATIONS_SEEN_KEY) }.collectAsState(initial = null)
+    val artistTimes by produceState(emptyList<LocalDateTime>()) {
+        commonRepository.getAllNotifications().collect { value = it.orEmpty().map { n -> n.time } }
+    }
+
+    // Revisa los avisos al abrir la app y cada 15 minutos mientras esté abierta.
+    LaunchedEffect(Unit) {
+        while (true) {
+            AnnouncementCenter.refresh(if (getPlatform() == Platform.Desktop) "windows" else "android")
+            delay(15 * 60 * 1000L)
+        }
+    }
+    // Primera vez con esta función: lo anterior cuenta como visto, no como novedad.
+    LaunchedEffect(artistTimes, lastSeen) {
+        if (lastSeen == null && artistTimes.isNotEmpty()) {
+            dataStore.putString(NOTIFICATIONS_SEEN_KEY, artistTimes.max().toString())
+        }
+    }
+
     val seen = read.orEmpty().split(',').toSet()
-    if (items.any { it.id !in seen }) {
-        Box(modifier.padding(6.dp).size(9.dp).background(Color.Red, CircleShape))
+    val seenTime = lastSeen?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+    val count = items.count { it.id !in seen } + (seenTime?.let { t -> artistTimes.count { it > t } } ?: 0)
+    if (count > 0) {
+        Box(
+            modifier.padding(4.dp).defaultMinSize(minWidth = 16.dp, minHeight = 16.dp).background(Color.Red, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = if (count > 99) "99+" else count.toString(),
+                color = Color.White,
+                fontSize = 10.sp,
+                modifier = Modifier.padding(horizontal = 3.dp),
+            )
+        }
     }
 }
+
+const val NOTIFICATIONS_SEEN_KEY = "notifications_last_seen"

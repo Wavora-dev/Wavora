@@ -1106,6 +1106,7 @@ fun QueueBottomSheet(
                                 .weight(1f),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        SaveQueueButton(queue)
                         Text(
                             text = stringResource(Res.string.endless_queue),
                             style = LocalAppTypography.current.bodySmall,
@@ -1750,6 +1751,9 @@ fun NowPlayingBottomSheet(
                                 onLibraryDelete?.invoke()
                             }
                         }
+                    }
+                    NotInterestedButton(uiState.songUIState.listArtists.firstOrNull()?.name) {
+                        hideModalBottomSheet()
                     }
                     CheckBoxActionButton(
                         defaultChecked = uiState.songUIState.liked,

@@ -1,5 +1,8 @@
 package com.wavora.app.ui.component
 
+import com.wavora.app.playlistimport.PlaylistShare
+import com.wavora.domain.repository.StreamRepository
+import com.wavora.domain.repository.SongRepository
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,11 +51,14 @@ fun PlaylistImportButton(modifier: Modifier = Modifier) {
 @Composable
 private fun PlaylistImportDialog(onDismiss: () -> Unit) {
     val search = koinInject<SearchRepository>()
+    val streams = koinInject<StreamRepository>()
+    val songs = koinInject<SongRepository>()
     val playlists = koinInject<LocalPlaylistRepository>()
     val state by PlaylistImporter.state.collectAsState()
     var content by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("Spotify") }
-    val tracks = remember(content) { PlaylistFileParser.parse(content) }
+    val sharedLink = remember(content) { PlaylistShare.decode(content) }
+    val tracks = remember(content) { if (sharedLink == null) PlaylistFileParser.parse(content) else emptyList() }
     val openFile = rememberTextFilePicker { content = it }
     val running = state is ImportState.Running
 
@@ -97,9 +103,15 @@ private fun PlaylistImportDialog(onDismiss: () -> Unit) {
         confirmButton = {
             if (!running && state !is ImportState.Done) {
                 TextButton(
-                    enabled = tracks.isNotEmpty() && name.isNotBlank(),
-                    onClick = { PlaylistImporter.start(name.trim(), tracks, search, playlists) },
-                ) { Text(stringResource(Res.string.import_start, tracks.size)) }
+                    enabled = (tracks.isNotEmpty() || sharedLink != null) && name.isNotBlank(),
+                    onClick = {
+                        if (sharedLink != null) {
+                            PlaylistImporter.startFromIds(name.trim(), sharedLink.videoIds, streams, songs, playlists)
+                        } else {
+                            PlaylistImporter.start(name.trim(), tracks, search, playlists)
+                        }
+                    },
+                ) { Text(stringResource(Res.string.import_start, sharedLink?.videoIds?.size ?: tracks.size)) }
             }
         },
         dismissButton = { TextButton(onClick = { close() }) { Text(stringResource(Res.string.close)) } },

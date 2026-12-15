@@ -1,5 +1,8 @@
 package com.wavora.app.ui.component
 
+import wavora.composeapp.generated.resources.together_reconnecting
+import wavora.composeapp.generated.resources.together_copy_link
+import com.wavora.app.together.TogetherInvite
 import wavora.composeapp.generated.resources.together_copy
 import wavora.composeapp.generated.resources.together_share
 import wavora.composeapp.generated.resources.together_invite
@@ -54,13 +57,14 @@ fun TogetherSetting() {
     val songs = koinInject<SongRepository>()
     val state by TogetherSession.state.collectAsState()
     var name by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf(TogetherInvite.pendingCode.value) }
     val small = LocalAppTypography.current.bodySmall
 
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(Res.string.together), style = LocalAppTypography.current.labelMedium, color = Color.White)
         Text(stringResource(Res.string.together_notice), style = small)
         if (state.message.isNotEmpty()) Text(state.message, style = small, color = Color(0xFFFFB4AB))
+        if (state.reconnecting) Text(stringResource(Res.string.together_reconnecting), style = small)
         when {
             state.connecting -> {
                 Text(stringResource(Res.string.together_connecting), style = small)
@@ -74,7 +78,7 @@ fun TogetherSetting() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         code,
-                        { code = it.take(8).uppercase() },
+                        { code = TogetherInvite.codeFrom(it) },
                         label = { Text(stringResource(Res.string.together_code)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -89,11 +93,14 @@ fun TogetherSetting() {
                 Text(stringResource(Res.string.together_room, state.roomCode), style = LocalAppTypography.current.titleMedium, color = Color.White)
                 Text(stringResource(if (state.isHost) Res.string.together_host else Res.string.together_guest), style = small)
                 val clipboard = LocalClipboardManager.current
-                val invite = stringResource(Res.string.together_invite, state.roomCode)
+                val invite = stringResource(Res.string.together_invite, state.roomCode) + "\n" + TogetherInvite.link(state.roomCode)
                 val title = stringResource(Res.string.together)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { clipboard.setText(AnnotatedString(state.roomCode)) }) {
                         Text(stringResource(Res.string.together_copy))
+                    }
+                    Button(onClick = { clipboard.setText(AnnotatedString(TogetherInvite.link(state.roomCode))) }) {
+                        Text(stringResource(Res.string.together_copy_link))
                     }
                     if (getPlatform() != Platform.Desktop) {
                         Button(onClick = { shareUrl(title, invite) }) {

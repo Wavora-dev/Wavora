@@ -55,13 +55,17 @@ Wavora's goal isn't to be "yet another YouTube Music wrapper." It exists to push
 ## Features
 
 ### 🆕 Recently added
-- **Listen together** — from the home top bar or Settings, create a room or join one with a code (copy or share it); the host controls playback for everyone. Uses the free community server shared with Metrolist and SimpMusic (third-party, no uptime guarantee)
-- **Announcements** — news from the Wavora team on the bell screen and as system notifications (Android, Windows), shown once and in your app language
-- **Playlist import** — from an Exportify CSV (Spotify) or a pasted "Artist - Title" list
+- **Listen together** — from the home top bar or Settings, create a room or join one with a code or an invite link (copy or share it); the host controls playback for everyone. A banner lets the host accept join requests from any screen, and rooms reconnect automatically after a dropped connection. Uses the free community server shared with Metrolist and SimpMusic (third-party, no uptime guarantee)
+- **Share playlists** with a link (no server needed); open it on Android or paste it into Import playlist on PC
+- **Import playlists** from an Exportify CSV (Spotify) or a pasted "Artist - Title" list
 - **Lyrics** — per-lyric sync offset, romanization (Korean, Japanese kana, Cyrillic, Greek) and sharing selected lines as an image
+- **Queue and radio** — save the queue as a playlist, hide artists from radio ("Not interested in this artist", reversible in Settings), and a gradual volume fade-out when the sleep timer ends
+- **Downloads** — failed downloads offer a Retry button
+- **Notifications** — a red badge with the number of unread items on the bell (Wavora announcements and new releases from followed artists) that clears when you open it; announcements also arrive as system notifications (Android, Windows), once and in your app language
+- **Home screen** — support button, and an occasional support reminder (every 10 launches or 3 hours of use, at most once a day); History, Local Mix and Settings moved into a menu
 - **Desktop** — right-click menu on songs, Space to play/pause and arrow keys to change track, playlist sidebar in wide windows, audio output selection
-- **Settings search**, a Local Mix shortcut on the offline screen, more translated strings and button descriptions
-- **Playback fixes** — fix for Android pausing when a crossfade finishes; partially downloaded songs are no longer treated as complete; fixes for some downloads failing and for an Android crash while a song was loading
+- **Settings** reorganized by topic (appearance, playback, lyrics, social, integrations, data, advanced) and searchable, a Local Mix shortcut on the offline screen, more translated strings and button descriptions
+- **Fixes** — Android pausing after a crossfade; partially downloaded songs treated as complete; some downloads failing; an Android crash while a song was loading; the welcome screen and the star request repeating after updates
 
 ### 🎵 Playback
 - Stream any song, album, playlist, or podcast from YouTube Music
@@ -517,13 +521,17 @@ El objetivo de Wavora no es ser "otro wrapper más de YouTube Music". Existe par
 ## Funcionalidades
 
 ### 🆕 Agregado recientemente
-- **Escuchar juntos** — desde la barra del inicio o Ajustes, creá una sala o unite con un código (para copiar o compartir); el anfitrión controla la reproducción de todos. Usa el servidor comunitario gratuito que comparten Metrolist y SimpMusic (de terceros, sin garantía de disponibilidad)
-- **Avisos** — novedades de Wavora en la campana y como notificación del sistema (Android, Windows), una sola vez y en el idioma de la app
-- **Importar playlists** — desde un CSV de Exportify (Spotify) o una lista pegada "Artista - Título"
+- **Escuchar juntos** — desde la barra del inicio o Ajustes, creá una sala o unite con un código o un enlace de invitación (para copiar o compartir); el anfitrión controla la reproducción de todos. Un aviso permite aceptar solicitudes de ingreso desde cualquier pantalla, y las salas se reconectan solas si se corta la conexión. Usa el servidor comunitario gratuito que comparten Metrolist y SimpMusic (de terceros, sin garantía de disponibilidad)
+- **Compartir playlists** con un enlace (sin servidor); se abre en Android o se pega en Importar playlist en PC
+- **Importar playlists** desde un CSV de Exportify (Spotify) o una lista pegada "Artista - Título"
 - **Letras** — ajuste de sincronización por letra, romanización (coreano, kana japonés, cirílico, griego) y compartir versos como imagen
+- **Cola y radio** — guardar la cola como playlist, ocultar artistas de la radio ("No me interesa este artista", reversible en Ajustes) y bajada gradual de volumen al terminar el temporizador de sueño
+- **Descargas** — las descargas fallidas ofrecen un botón Reintentar
+- **Notificaciones** — un círculo rojo con la cantidad de novedades sin leer en la campana (avisos de Wavora y nuevos lanzamientos de artistas seguidos) que desaparece al abrirla; los avisos también llegan como notificación del sistema (Android, Windows), una sola vez y en el idioma de la app
+- **Pantalla de inicio** — botón de apoyo y un recordatorio ocasional (cada 10 aperturas o 3 horas de uso, máximo una vez por día); Historial, Mix local y Ajustes pasaron a un menú
 - **Escritorio** — menú con clic derecho en canciones, Espacio para pausar y flechas para cambiar de tema, barra lateral de playlists en ventanas anchas, elección de salida de audio
-- **Buscador en Ajustes**, acceso al Mix local en la pantalla sin conexión, más textos traducidos y botones con descripción
-- **Arreglos de reproducción** — corrección para la pausa en Android al terminar un crossfade; las canciones descargadas a medias ya no se tratan como completas; arreglos para descargas que fallaban y para un cierre de la app en Android mientras cargaba una canción
+- **Ajustes** reorganizados por tema (apariencia, reproducción, letras, social, integraciones, datos, avanzado) y con buscador, acceso al Mix local en la pantalla sin conexión, más textos traducidos y botones con descripción
+- **Arreglos** — pausa en Android al terminar un crossfade; canciones descargadas a medias tratadas como completas; descargas que fallaban; cierre de la app en Android mientras cargaba una canción; la bienvenida y el pedido de estrella que se repetían tras actualizar
 
 ### 🎵 Reproducción
 - Reproducí cualquier canción, álbum, playlist o podcast de YouTube Music

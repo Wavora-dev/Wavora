@@ -1,18 +1,19 @@
 [
   {
-    "id": "2026-12-20-version-251",
+    "id": "2026-12-20-version-252",
     "title": {
-      "es": "Wavora 2.5.1 disponible",
-      "en": "Wavora 2.5.1 is here",
-      "pt": "Wavora 2.5.1 disponível"
+      "es": "Wavora 2.5.2 disponible",
+      "en": "Wavora 2.5.2 is here",
+      "pt": "Wavora 2.5.2 disponível"
     },
     "message": {
-      "es": "Ahora podés escuchar música con amigos.",
-      "en": "You can now listen together with friends.",
-      "pt": "Agora você pode ouvir música com amigos."
+      "es": "Ahora podés escuchar música con amigos desde el icono 👥, compartir enlace de tu sala, realizar donaciones de forma mas comoda. Para acceder a ajustes hora se accede desde el boton ⋮ ",
+      "en": "Now you can listen to music with friends from the 👥 icon, share a link to your room, and make donations more comfortably. To access time settings, access it from the ⋮ button.",
+      "pt": "Agora você pode ouvir música com amigos no ícone 👥, compartilhar um link para seu quarto e fazer doações com mais conforto. Para acessar as configurações de tempo, acesse-o pelo botão ⋮"
     },
     "url": "https://github.com/Wavora-dev/Wavora/releases",
     "platforms": ["android", "tv", "windows"],
-    "expires": "2026-12-20"
+    "expires": "2027-01-20",
+    "maxVersion": "2.4.0"
   }
 ]

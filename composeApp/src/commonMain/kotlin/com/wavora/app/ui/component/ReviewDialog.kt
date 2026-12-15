@@ -1,5 +1,10 @@
 package com.wavora.app.ui.component
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import wavora.composeapp.generated.resources.circle_app_icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -60,7 +65,11 @@ fun ReviewDialog(
             }
         },
         icon = {
-            Icon(painterResource(Res.drawable.mono), "App Icon")
+            Image(
+                painterResource(Res.drawable.circle_app_icon),
+                contentDescription = "Wavora",
+                modifier = Modifier.size(72.dp),
+            )
         },
         title = {
             Text(

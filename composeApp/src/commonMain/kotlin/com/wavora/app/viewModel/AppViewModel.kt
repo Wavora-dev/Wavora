@@ -82,7 +82,11 @@ class AppViewModel(
 
     init {
         viewModelScope.launch {
-            if (dataStoreManager.appVersion.first() != VersionManager.getVersionName()) {
+            val previousVersion = dataStoreManager.appVersion.first()
+            if (previousVersion != VersionManager.getVersionName()) {
+                // Es una actualización (no una instalación nueva): la bienvenida ya se vio.
+                // Se anota antes de reiniciar el contador, que la haría reaparecer.
+                if (previousVersion.isNotEmpty()) dataStoreManager.putString("onboarding_done", "true")
                 dataStoreManager.resetOpenAppTime()
                 dataStoreManager.setAppVersion(VersionManager.getVersionName())
             }
@@ -122,6 +126,8 @@ class AppViewModel(
 
     // ── Review / lyrics share ─────────────────────────────────────────────
     fun onDoneReview(isDismissOnly: Boolean = true) {
+        // Si fue a dar la estrella, no se vuelve a pedir nunca (ni tras actualizar).
+        if (!isDismissOnly) viewModelScope.launch { dataStoreManager.putString("review_done", "true") }
         viewModelScope.launch {
             if (!isDismissOnly) dataStoreManager.doneOpenAppTime() else dataStoreManager.openApp()
         }

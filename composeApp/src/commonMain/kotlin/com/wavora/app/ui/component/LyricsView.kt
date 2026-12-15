@@ -424,6 +424,14 @@ fun LyricsView(
                         .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                var expanded by remember { mutableStateOf(false) }
+                if (!expanded) {
+                    // Plegado ocupa lo mínimo para no tapar la letra.
+                    LyricsControl("⋯") { expanded = true }
+                    return@Row
+                }
+                LyricsControl("✕") { expanded = false }
+
                 fun saveOffset(value: Long) {
                     scope.launch { dataStoreManager.putString(offsetKey, value.toString()) }
                 }

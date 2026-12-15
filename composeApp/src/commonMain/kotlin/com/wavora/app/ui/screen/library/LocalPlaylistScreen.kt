@@ -1,5 +1,14 @@
 package com.wavora.app.ui.screen.library
 
+import wavora.composeapp.generated.resources.share_playlist
+import wavora.composeapp.generated.resources.share_playlist_text
+import wavora.composeapp.generated.resources.share_playlist_cut
+import wavora.composeapp.generated.resources.baseline_share_24
+import com.wavora.app.playlistimport.PlaylistShare
+import com.wavora.app.playlistimport.SharedPlaylist
+import com.wavora.app.expect.shareUrl
+import com.wavora.domain.repository.LocalPlaylistRepository
+import kotlinx.coroutines.flow.first
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -1127,6 +1136,31 @@ fun LocalPlaylistScreen(
                                             fillMaxSize = true,
                                         ) {
                                             viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick)
+                                        }
+                                        Spacer(Modifier.size(5.dp))
+                                        val sharePlaylists = koinInject<LocalPlaylistRepository>()
+                                        val shareScope = rememberCoroutineScope()
+                                        val shareHeader = stringResource(Res.string.share_playlist_text, uiState.title)
+                                        RippleIconButton(
+                                            modifier =
+                                                Modifier.size(36.dp),
+                                            resId = Res.drawable.baseline_share_24,
+                                            fillMaxSize = true,
+                                        ) {
+                                            shareScope.launch {
+                                                val tracks =
+                                                    sharePlaylists.getLocalPlaylist(uiState.id).first().data?.tracks.orEmpty()
+                                                if (tracks.isNotEmpty()) {
+                                                    val link = PlaylistShare.link(SharedPlaylist(uiState.title, tracks))
+                                                    val cut =
+                                                        if (tracks.size > PlaylistShare.MAX_TRACKS) {
+                                                            " " + getString(Res.string.share_playlist_cut, PlaylistShare.MAX_TRACKS)
+                                                        } else {
+                                                            ""
+                                                        }
+                                                    shareUrl(getString(Res.string.share_playlist), "$shareHeader$cut\n$link")
+                                                }
+                                            }
                                         }
                                         Spacer(Modifier.size(5.dp))
                                         RippleIconButton(

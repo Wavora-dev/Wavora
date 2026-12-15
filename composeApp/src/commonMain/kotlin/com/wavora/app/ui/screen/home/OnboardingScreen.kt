@@ -1,5 +1,7 @@
 package com.wavora.app.ui.screen.home
 
+import androidx.compose.foundation.Image
+import wavora.composeapp.generated.resources.circle_app_icon
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -212,11 +214,10 @@ private fun LanguageSelectionStep(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(40.dp))
-            Icon(
-                painter = painterResource(Res.drawable.mono),
+            Image(
+                painter = painterResource(Res.drawable.circle_app_icon),
                 contentDescription = "Wavora",
-                tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(72.dp),
             )
             Spacer(Modifier.height(28.dp))
             Text(
@@ -376,11 +377,10 @@ private fun OnboardingTutorialPager(onFinish: () -> Unit) {
         ) {
             // Logo
             Spacer(Modifier.height(32.dp))
-            Icon(
-                painter = painterResource(Res.drawable.mono),
+            Image(
+                painter = painterResource(Res.drawable.circle_app_icon),
                 contentDescription = "Wavora",
-                tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(72.dp),
             )
 
             // Pager. Announced to screen readers as "Page X of Y" via a live region on the

@@ -74,6 +74,7 @@ internal class DownloadUtils(
                     isVideo = isVideo,
                 ).collect { state ->
                     if (state.isError) {
+                        com.wavora.domain.mediaservice.handler.DownloadFailures.lastFailedVideoId.value = videoId
                         songRepository.updateDownloadState(
                             videoId,
                             DownloadState.STATE_NOT_DOWNLOADED,

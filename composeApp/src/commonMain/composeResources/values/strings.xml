@@ -824,4 +824,25 @@
     <string name="together_copy">Copy code</string>
     <string name="together_share">Share</string>
     <string name="together_invite">Join my Wavora room with the code: %1$s</string>
+    <string name="support_wavora_tooltip">Support Wavora</string>
+    <string name="join_request_banner">%1$s wants to join your room</string>
+    <string name="more_options_top">More</string>
+    <string name="lyrics_tools">Lyrics tools</string>
+    <string name="download_failed_banner">Could not download “%1$s”. Check your connection and try again.</string>
+    <string name="retry_download">Retry</string>
+    <string name="dismiss_banner">Dismiss</string>
+    <string name="save_queue">Save as playlist</string>
+    <string name="queue_saved">Playlist saved</string>
+    <string name="queue_playlist_name">Queue %1$s</string>
+    <string name="not_interested_artist">Not interested in this artist</string>
+    <string name="blocked_artists">Hidden artists (radio)</string>
+    <string name="unblock">Show again</string>
+    <string name="together_reconnecting">Reconnecting…</string>
+    <string name="together_copy_link">Copy link</string>
+    <string name="no_blocked_artists">You have no hidden artists. To hide one, open a song’s menu and tap “Not interested in this artist”.</string>
+    <string name="share_playlist">Share playlist</string>
+    <string name="share_playlist_text">Listen to my playlist “%1$s” on Wavora:</string>
+    <string name="share_playlist_cut">(first %1$d songs)</string>
+    <string name="import_shared_title">Import shared playlist</string>
+    <string name="import_link_detected">Shared playlist: %1$d songs</string>
 </resources>

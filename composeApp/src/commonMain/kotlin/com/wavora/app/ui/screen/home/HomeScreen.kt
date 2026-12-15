@@ -1,6 +1,12 @@
 package com.wavora.app.ui.screen.home
 
-import com.wavora.app.ui.component.AnnouncementDot
+import com.wavora.app.ui.component.NotificationBadge
+import wavora.composeapp.generated.resources.baseline_more_vert_24
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import wavora.composeapp.generated.resources.donate_heart_24
+import wavora.composeapp.generated.resources.support_wavora_tooltip
+import com.wavora.app.expect.openUrl
 import wavora.composeapp.generated.resources.together
 import wavora.composeapp.generated.resources.baseline_people_alt_24
 import com.wavora.app.ui.component.TogetherDialog
@@ -352,7 +358,9 @@ fun HomeScreen(
     }
     LaunchedEffect(openAppTime, shareLyricsPermissions) {
         Logger.w("HomeScreen", "openAppTime: $openAppTime, shareLyricsPermissions: $shareLyricsPermissions")
-        if (openAppTime >= 10 && openAppTime % 10 == 0 && openAppTime <= 50) {
+        if (openAppTime >= 10 && openAppTime % 10 == 0 && openAppTime <= 50 &&
+            sharedViewModel.getString("review_done") != "true"
+        ) {
             showReviewDialog = true
         } else if ((openAppTime == 2 || openAppTime % 15 == 0) && openAppTime <= 60 && !shareLyricsPermissions) {
             showRequestShareLyricsPermissions = true
@@ -982,6 +990,11 @@ fun HomeTopAppBar(navController: NavController) {
             }
         },
         actions = {
+            SimpleTooltip(text = stringResource(Res.string.support_wavora_tooltip)) {
+                RippleIconButton(resId = Res.drawable.donate_heart_24) {
+                    openUrl("https://www.patreon.com/Wavora")
+                }
+            }
             var showTogether by rememberSaveable { mutableStateOf(false) }
             SimpleTooltip(text = stringResource(Res.string.together)) {
                 RippleIconButton(resId = Res.drawable.baseline_people_alt_24) {
@@ -994,22 +1007,26 @@ fun HomeTopAppBar(navController: NavController) {
                     RippleIconButton(resId = Res.drawable.outline_notifications_24) {
                         navController.navigate(NotificationDestination)
                     }
-                    AnnouncementDot(Modifier.align(Alignment.TopEnd))
+                    NotificationBadge(Modifier.align(Alignment.TopEnd))
                 }
             }
-            SimpleTooltip(text = stringResource(Res.string.recently)) {
-                RippleIconButton(resId = Res.drawable.baseline_history_24) {
-                    navController.navigate(RecentlySongsDestination)
-                }
-            }
-            SimpleTooltip(text = stringResource(Res.string.local_mix)) {
-                RippleIconButton(resId = Res.drawable.baseline_shuffle_24) {
-                    navController.navigate(LocalMixDestination)
-                }
-            }
-            SimpleTooltip(text = stringResource(Res.string.settings)) {
-                RippleIconButton(resId = Res.drawable.baseline_settings_24) {
-                    navController.navigate(SettingsDestination)
+            Box {
+                var showMenu by remember { mutableStateOf(false) }
+                RippleIconButton(resId = Res.drawable.baseline_more_vert_24) { showMenu = true }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    listOf(
+                        Res.string.recently to RecentlySongsDestination,
+                        Res.string.local_mix to LocalMixDestination,
+                        Res.string.settings to SettingsDestination,
+                    ).forEach { (label, destination) ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(label)) },
+                            onClick = {
+                                showMenu = false
+                                navController.navigate(destination)
+                            },
+                        )
+                    }
                 }
             }
         },

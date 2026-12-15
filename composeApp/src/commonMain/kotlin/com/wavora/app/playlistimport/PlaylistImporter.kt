@@ -1,5 +1,7 @@
 package com.wavora.app.playlistimport
 
+import com.wavora.domain.repository.StreamRepository
+import com.wavora.domain.repository.SongRepository
 import com.wavora.domain.model.entities.LocalPlaylistEntity
 import com.wavora.domain.repository.LocalPlaylistRepository
 import com.wavora.domain.repository.SearchRepository
@@ -49,6 +51,50 @@ object PlaylistImporter {
             mutableState.value =
                 runCatching { import(name, tracks, search, playlists) }.getOrElse { ImportState.Failed }
         }
+    }
+
+    /** Importa una playlist compartida: primero busca cada canción en la base local y, si no está, en YouTube. */
+    fun startFromIds(
+        name: String,
+        videoIds: List<String>,
+        streams: StreamRepository,
+        songs: SongRepository,
+        playlists: LocalPlaylistRepository,
+    ) {
+        if (videoIds.isEmpty() || mutableState.value is ImportState.Running) return
+        mutableState.value = ImportState.Running(0, videoIds.size)
+        scope.launch {
+            mutableState.value =
+                runCatching { importIds(name, videoIds, streams, songs, playlists) }.getOrElse { ImportState.Failed }
+        }
+    }
+
+    private suspend fun importIds(
+        name: String,
+        videoIds: List<String>,
+        streams: StreamRepository,
+        songs: SongRepository,
+        playlists: LocalPlaylistRepository,
+    ): ImportState {
+        val before = playlists.getAllLocalPlaylists().first().map { it.id }.toSet()
+        playlists.insertLocalPlaylist(LocalPlaylistEntity(title = name), "").collect()
+        val id =
+            playlists.getAllLocalPlaylists().first().firstOrNull { it.id !in before && it.title == name }?.id
+                ?: return ImportState.Failed
+        var imported = 0
+        videoIds.forEachIndexed { index, videoId ->
+            val entity =
+                runCatching {
+                    songs.getSongById(videoId).firstOrNull()
+                        ?: (streams.getFullMetadata(videoId).firstOrNull { it is Resource.Success<*> }?.data)?.toSongEntity()
+                }.getOrNull()
+            if (entity != null) {
+                playlists.addTrackToLocalPlaylist(id, entity, "", "", "").collect()
+                imported++
+            }
+            mutableState.value = ImportState.Running(index + 1, videoIds.size)
+        }
+        return ImportState.Done(imported, videoIds.size - imported)
     }
 
     private suspend fun import(
