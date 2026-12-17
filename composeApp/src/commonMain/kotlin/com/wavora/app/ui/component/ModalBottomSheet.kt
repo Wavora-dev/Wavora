@@ -1,5 +1,8 @@
 package com.wavora.app.ui.component
 
+import wavora.composeapp.generated.resources.export_csv
+import wavora.composeapp.generated.resources.remove_duplicates
+import wavora.composeapp.generated.resources.share_playlist
 import wavora.composeapp.generated.resources.ui_decrease_speed
 import wavora.composeapp.generated.resources.ui_increase_speed
 import wavora.composeapp.generated.resources.ui_decrease_pitch
@@ -1755,6 +1758,12 @@ fun NowPlayingBottomSheet(
                     NotInterestedButton(uiState.songUIState.listArtists.firstOrNull()?.name) {
                         hideModalBottomSheet()
                     }
+                    SuggestToRoomButton(
+                        videoId = uiState.songUIState.videoId,
+                        title = uiState.songUIState.title,
+                        artist = uiState.songUIState.listArtists.firstOrNull()?.name.orEmpty(),
+                        thumbnail = uiState.songUIState.thumbnails,
+                    ) { hideModalBottomSheet() }
                     CheckBoxActionButton(
                         defaultChecked = uiState.songUIState.liked,
                         isHeartIcon = true,
@@ -2893,6 +2902,9 @@ fun LocalPlaylistBottomSheet(
     onSync: () -> Unit,
     onUpdatePlaylist: () -> Unit,
     onDelete: () -> Unit,
+    onShare: () -> Unit,
+    onExport: () -> Unit,
+    onRemoveDuplicates: () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
     var showEditTitle by remember { mutableStateOf(false) }
@@ -3028,14 +3040,26 @@ fun LocalPlaylistBottomSheet(
                         onDelete()
                         hideModalBottomSheet()
                     }
-                    val shareTitle = stringResource(Res.string.share_url)
                     ActionButton(
                         icon = painterResource(Res.drawable.baseline_share_24),
-                        text = if (ytPlaylistId != null) Res.string.share else Res.string.sync_first,
-                        enable = (ytPlaylistId != null),
+                        text = Res.string.share_playlist,
                     ) {
-                        val url = "https://music.youtube.com/playlist?list=${ytPlaylistId?.replaceFirst("VL", "")}"
-                        shareUrl(shareTitle, url)
+                        onShare()
+                        hideModalBottomSheet()
+                    }
+                    ActionButton(
+                        icon = painterResource(Res.drawable.baseline_share_24),
+                        text = Res.string.export_csv,
+                    ) {
+                        onExport()
+                        hideModalBottomSheet()
+                    }
+                    ActionButton(
+                        icon = painterResource(Res.drawable.baseline_delete_24),
+                        text = Res.string.remove_duplicates,
+                    ) {
+                        onRemoveDuplicates()
+                        hideModalBottomSheet()
                     }
                     EndOfModalBottomSheet()
                 }

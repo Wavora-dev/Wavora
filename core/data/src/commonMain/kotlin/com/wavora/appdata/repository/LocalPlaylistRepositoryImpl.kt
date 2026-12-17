@@ -498,6 +498,11 @@ internal class LocalPlaylistRepositoryImpl(
                 localDataSource.insertSong(song)
             }
             val localPlaylist = localDataSource.getLocalPlaylist(id) ?: return@flow
+            if (localPlaylist.tracks?.contains(song.videoId) == true) {
+                // Ya estaba: no se repite, y se avisa (el aviso lo dibuja la app).
+                com.wavora.domain.mediaservice.handler.DuplicateTracks.last.value = song.title to localPlaylist.title
+                return@flow
+            }
             val nextPosition = localPlaylist.tracks?.size ?: 0
             val nextPair =
                 PairSongLocalPlaylist(

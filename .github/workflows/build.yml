@@ -1,0 +1,124 @@
+name: Build
+
+# Compila Android y Desktop en cada cambio para detectar errores antes de publicar.
+# No firma ni publica nada: eso lo hace release.yml al subir un tag vX.Y.Z.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android (debug)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+
+      - name: Instalar platform/build-tools API 37
+        # compileSdk del proyecto es 37 (varias librerías de Compose lo exigen): no bajarlo a 36.
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -name sdkmanager -path "*/bin/*" | sort -r | head -n1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::No se encontró sdkmanager bajo $SDK_ROOT/cmdline-tools"
+            exit 1
+          fi
+
+          echo "Instalando platforms;android-37 build-tools;37.0.0..."
+          # Ver nota de PIPESTATUS más abajo en el repo / commits anteriores: NO usar
+          # `if ! yes | sdkmanager ...; then` (pipefail hace que el SIGPIPE de `yes`
+          # tape el resultado real de sdkmanager) y NO usar `|| true` (pisa
+          # PIPESTATUS). Se desactiva `-e`, se corre el pipe, se captura
+          # PIPESTATUS[1] al toque, y se reactiva `-e`.
+          set +e
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 \
+            "platforms;android-37" "build-tools;37.0.0"
+          SDKMANAGER_37_EXIT=${PIPESTATUS[1]}
+          set -e
+          if [ "$SDKMANAGER_37_EXIT" -ne 0 ]; then
+            echo "::error::Google todavía no publicó 'platforms;android-37' en el índice de sdkmanager. El proyecto NO compila contra 36 (ver checkReleaseAarMetadata: material3-expressive 1.5.0-alpha21 / core-ktx 1.19.0 / composeMultiplatform 1.11.1 lo exigen). Esperar a que lo publiquen, o bajar esas versiones en gradle/libs.versions.toml."
+            exit 1
+          fi
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Dar permisos de ejecución a gradlew
+        run: chmod +x gradlew
+
+      - name: Compilar APK debug (mobile)
+        run: ./gradlew :androidApp:assembleMobileDebug --no-configuration-cache --stacktrace
+
+  desktop:
+    name: Desktop (compilación)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+
+      - name: Instalar platform/build-tools API 37
+        # compileSdk del proyecto es 37 (varias librerías de Compose lo exigen): no bajarlo a 36.
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -name sdkmanager -path "*/bin/*" | sort -r | head -n1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::No se encontró sdkmanager bajo $SDK_ROOT/cmdline-tools"
+            exit 1
+          fi
+
+          echo "Instalando platforms;android-37 build-tools;37.0.0..."
+          # Ver nota de PIPESTATUS más abajo en el repo / commits anteriores: NO usar
+          # `if ! yes | sdkmanager ...; then` (pipefail hace que el SIGPIPE de `yes`
+          # tape el resultado real de sdkmanager) y NO usar `|| true` (pisa
+          # PIPESTATUS). Se desactiva `-e`, se corre el pipe, se captura
+          # PIPESTATUS[1] al toque, y se reactiva `-e`.
+          set +e
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 \
+            "platforms;android-37" "build-tools;37.0.0"
+          SDKMANAGER_37_EXIT=${PIPESTATUS[1]}
+          set -e
+          if [ "$SDKMANAGER_37_EXIT" -ne 0 ]; then
+            echo "::error::Google todavía no publicó 'platforms;android-37' en el índice de sdkmanager. El proyecto NO compila contra 36 (ver checkReleaseAarMetadata: material3-expressive 1.5.0-alpha21 / core-ktx 1.19.0 / composeMultiplatform 1.11.1 lo exigen). Esperar a que lo publiquen, o bajar esas versiones en gradle/libs.versions.toml."
+            exit 1
+          fi
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Dar permisos de ejecución a gradlew
+        run: chmod +x gradlew
+
+      # El proyecto es multiplataforma: Gradle necesita el SDK de Android aunque solo se compile el JVM.
+      - name: Compilar Kotlin de escritorio
+        run: ./gradlew :composeApp:compileKotlinJvm --no-configuration-cache --stacktrace

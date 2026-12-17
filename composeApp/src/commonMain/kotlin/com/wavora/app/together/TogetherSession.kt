@@ -36,11 +36,30 @@ import kotlin.time.ExperimentalTime
 
 data class TogetherUser(val id: String, val name: String)
 
+data class HostRequest(val user: TogetherUser, val suggestionId: String)
+
+data class SongSuggestion(val from: String, val track: SharedTrack, val suggestionId: String)
+
+enum class TogetherNotice {
+    PICK_BLOCKED,
+    DISSOLVED,
+    KICKED,
+    HOST_REQUEST_SENT,
+    HOST_REQUEST_DENIED,
+    SUGGEST_SENT,
+    SUGGEST_ACCEPTED,
+    SUGGEST_DECLINED,
+}
+
 data class TogetherState(
     val connecting: Boolean = false,
     val reconnecting: Boolean = false,
     val roomCode: String = "",
     val isHost: Boolean = false,
+    val myId: String = "",
+    val hostId: String = "",
+    val hostRequests: List<HostRequest> = emptyList(),
+    val suggestions: List<SongSuggestion> = emptyList(),
     val users: List<TogetherUser> = emptyList(),
     val requests: List<TogetherUser> = emptyList(),
     val message: String = "",
@@ -57,12 +76,26 @@ object TogetherSession {
     private const val SEEK_TOLERANCE_MS = 2500L // salto manual del anfitrión
     private const val DRIFT_TOLERANCE_MS = 600L // desfase que corrige el invitado
     private const val SEEK_COOLDOWN_MS = 4000L // un salto tarda en estabilizarse
-    private const val HEARTBEAT_MS = 3000L
+    private const val HEARTBEAT_MS = 2000L
 
     // Todo corre en Main: el reproductor de Android solo se puede tocar desde ahí.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val mutableState = MutableStateFlow(TogetherState())
     val state: StateFlow<TogetherState> = mutableState
+
+    // Avisos para el usuario (sobreviven a salir de la sala).
+    val notice = MutableStateFlow<TogetherNotice?>(null)
+
+    private const val ROOM_CLOSED = "wavora:room_closed"
+    private const val HOST_ACCEPTED = "wavora:host_accepted"
+    private const val HOST_REQUEST_ID = "wavora-host-request"
+    private var myName = ""
+    private var playerRef: MediaPlayerHandler? = null
+    private val mySuggested = mutableSetOf<String>()
+    private var hostTrack: SharedTrack? = null
+    private var lastProgressMs = 0L
+    private var lastDurationMs = 0L
+    private var mismatchSeconds = 0
 
     private var connection: Job? = null
     private var hostJob: Job? = null
@@ -91,11 +124,17 @@ object TogetherSession {
     @OptIn(ExperimentalTime::class)
     private fun now() = Clock.System.now().toEpochMilliseconds()
 
-    fun create(name: String, player: MediaPlayerHandler, songs: SongRepository) =
+    fun create(name: String, player: MediaPlayerHandler, songs: SongRepository) {
+        myName = name
+        playerRef = player
         connect("create_room", proto { string(1, name) }, player, songs)
+    }
 
-    fun join(code: String, name: String, player: MediaPlayerHandler, songs: SongRepository) =
+    fun join(code: String, name: String, player: MediaPlayerHandler, songs: SongRepository) {
+        myName = name
+        playerRef = player
         connect("join_room", proto { string(1, code.trim().uppercase()); string(2, name) }, player, songs)
+    }
 
     fun approve(userId: String) {
         send("approve_join", proto { string(1, userId) })
@@ -107,10 +146,69 @@ object TogetherSession {
         mutableState.update { s -> s.copy(requests = s.requests.filterNot { it.id == userId }) }
     }
 
+    /** Solo el anfitrión: pasa el control a otro miembro. */
+    fun transferHost(userId: String) = send("transfer_host", proto { string(1, userId) })
+
+    fun kick(userId: String) = send("kick_user", proto { string(1, userId) })
+
+    /** El servidor no tiene "cerrar sala": se expulsa a todos y después sale el anfitrión. */
+    fun closeRoom() {
+        val others = state.value.users.filter { it.id != state.value.myId }
+        others.forEach { send("kick_user", proto { string(1, it.id); string(2, ROOM_CLOSED) }) }
+        leave()
+    }
+
+    /** El servidor tampoco tiene "pedir ser anfitrión": viaja como una sugerencia especial. */
+    fun requestHost() {
+        val track = SharedTrack(HOST_REQUEST_ID, "👑 $myName", "Wavora", 0, "")
+        send("suggest_track", proto { bytes(1, track.encode()) })
+        notice.value = TogetherNotice.HOST_REQUEST_SENT
+    }
+
+    /** Un invitado propone una canción; el anfitrión decide si se agrega a su cola. */
+    fun suggestSong(track: SharedTrack) {
+        mySuggested += track.id
+        send("suggest_track", proto { bytes(1, track.encode()) })
+        notice.value = TogetherNotice.SUGGEST_SENT
+    }
+
+    fun acceptSuggestion(suggestion: SongSuggestion) {
+        send("approve_suggestion", proto { string(1, suggestion.suggestionId) })
+        mutableState.update { s -> s.copy(suggestions = s.suggestions - suggestion) }
+        val player = playerRef ?: return
+        scope.launch { player.playNext(suggestion.track.toTrack()) }
+    }
+
+    fun declineSuggestion(suggestion: SongSuggestion) {
+        send("reject_suggestion", proto { string(1, suggestion.suggestionId); string(2, "song") })
+        mutableState.update { s -> s.copy(suggestions = s.suggestions - suggestion) }
+    }
+
+    fun acceptHostRequest(request: HostRequest) {
+        send("reject_suggestion", proto { string(1, request.suggestionId); string(2, HOST_ACCEPTED) })
+        send("transfer_host", proto { string(1, request.user.id) })
+        mutableState.update { s -> s.copy(hostRequests = s.hostRequests - request) }
+    }
+
+    fun denyHostRequest(request: HostRequest) {
+        send("reject_suggestion", proto { string(1, request.suggestionId); string(2, "denied") })
+        mutableState.update { s -> s.copy(hostRequests = s.hostRequests - request) }
+    }
+
+    /** Corta la música de un invitado cuando la sala se disuelve o lo expulsan. */
+    private fun stopForGuest(player: MediaPlayerHandler) {
+        scope.launch {
+            player.player.pause()
+            player.clearMediaItems()
+        }
+    }
+
     fun leave() {
         send("leave_room")
         outbox.close()
         sessionToken = ""
+        hostTrack = null
+        hostTrackId = ""
         if (mutableState.value.reconnecting) connection?.cancel()
         hostJob?.cancel()
         guestJob?.cancel()
@@ -224,7 +322,9 @@ object TogetherSession {
             "room_created" -> {
                 myId = p.string(2)
                 sessionToken = p.string(3)
-                mutableState.update { it.copy(connecting = false, roomCode = p.string(1), isHost = true) }
+                mutableState.update {
+                    it.copy(connecting = false, roomCode = p.string(1), isHost = true, myId = myId, hostId = myId)
+                }
                 startHosting(player)
             }
             "reconnected" -> {
@@ -238,6 +338,8 @@ object TogetherSession {
                         reconnecting = false,
                         roomCode = p.string(1),
                         isHost = isHost,
+                        myId = myId,
+                        hostId = room?.string(2).orEmpty(),
                         message = "",
                         users = room?.messages(3).orEmpty().map { u -> TogetherUser(u.string(1), u.string(2)) },
                     )
@@ -252,7 +354,7 @@ object TogetherSession {
                         hostTimeMs = room.number(7)
                         room.message(4)?.let { load(SharedTrack.decode(it), player, songs) }
                     }
-                    keepInSync(player)
+                    keepInSync(player, songs)
                 }
             }
             "join_approved" -> {
@@ -264,6 +366,8 @@ object TogetherSession {
                         connecting = false,
                         roomCode = p.string(1),
                         isHost = false,
+                        myId = myId,
+                        hostId = room?.string(2).orEmpty(),
                         users = room?.messages(3).orEmpty().map { u -> TogetherUser(u.string(1), u.string(2)) },
                     )
                 }
@@ -274,29 +378,59 @@ object TogetherSession {
                     hostTimeMs = room.number(7)
                     room.message(4)?.let { load(SharedTrack.decode(it), player, songs) }
                 }
-                keepInSync(player)
+                keepInSync(player, songs)
             }
             "join_rejected" -> mutableState.value = TogetherState(message = p.string(1).ifEmpty { "rejected" })
             "kicked" -> {
+                val dissolved = p.string(1) == ROOM_CLOSED
+                stopForGuest(player)
                 leave()
-                mutableState.value = TogetherState(message = p.string(1).ifEmpty { "kicked" })
+                notice.value = if (dissolved) TogetherNotice.DISSOLVED else TogetherNotice.KICKED
             }
+            "suggestion_received" -> {
+                val track = p.message(4)?.let { SharedTrack.decode(it) }
+                if (track != null && track.id != HOST_REQUEST_ID && state.value.isHost) {
+                    val suggestion = SongSuggestion(p.string(3), track, p.string(1))
+                    mutableState.update { s -> s.copy(suggestions = s.suggestions + suggestion) }
+                } else if (track?.id == HOST_REQUEST_ID && state.value.isHost) {
+                    val request = HostRequest(TogetherUser(p.string(2), p.string(3)), p.string(1))
+                    mutableState.update { s ->
+                        s.copy(hostRequests = s.hostRequests.filterNot { it.user.id == request.user.id } + request)
+                    }
+                }
+            }
+            "suggestion_rejected" ->
+                when (p.string(2)) {
+                    HOST_ACCEPTED -> Unit
+                    "denied" -> notice.value = TogetherNotice.HOST_REQUEST_DENIED
+                    else -> if (mySuggested.isNotEmpty()) notice.value = TogetherNotice.SUGGEST_DECLINED
+                }
+            "suggestion_approved" ->
+                p.message(2)?.let { track ->
+                    if (SharedTrack.decode(track).id in mySuggested) notice.value = TogetherNotice.SUGGEST_ACCEPTED
+                }
             "join_request" ->
                 mutableState.update { it.copy(requests = it.requests + TogetherUser(p.string(1), p.string(2))) }
             "user_joined" ->
                 mutableState.update { s ->
                     s.copy(users = s.users.filterNot { it.id == p.string(1) } + TogetherUser(p.string(1), p.string(2)))
                 }
-            "user_left" -> mutableState.update { s -> s.copy(users = s.users.filterNot { it.id == p.string(1) }) }
+            "user_left" ->
+                mutableState.update { s ->
+                    s.copy(
+                        users = s.users.filterNot { it.id == p.string(1) },
+                        hostRequests = s.hostRequests.filterNot { it.user.id == p.string(1) },
+                    )
+                }
             "host_changed" -> {
                 val nowHost = p.string(1) == myId
-                mutableState.update { it.copy(isHost = nowHost) }
+                mutableState.update { it.copy(isHost = nowHost, hostId = p.string(1), hostRequests = emptyList()) }
                 if (nowHost) {
                     guestJob?.cancel()
                     startHosting(player)
                 } else {
                     hostJob?.cancel()
-                    keepInSync(player)
+                    keepInSync(player, songs)
                 }
             }
             "pong" -> clockOffsetMs = ((p.number(2) - p.number(1)) + (p.number(3) - now())) / 2
@@ -305,8 +439,10 @@ object TogetherSession {
                 if (p.string(1) == "no_track") {
                     announcedId = "" // el servidor no tiene la canción: se vuelve a anunciar
                 } else if (p.string(1) == "session_not_found") {
+                    val wasHost = state.value.isHost
+                    if (!wasHost) stopForGuest(player)
                     leave() // la sala ya no existe
-                    mutableState.value = TogetherState(message = p.string(2))
+                    notice.value = TogetherNotice.DISSOLVED
                 } else {
                     mutableState.update { it.copy(connecting = false, message = p.string(2)) }
                 }
@@ -357,14 +493,42 @@ object TogetherSession {
         if (!hostPlaying && (media.isPlaying || media.playWhenReady)) media.pause()
     }
 
-    /** Vuelve a aplicar el estado cada segundo: cubre cargas lentas y desfases acumulados. */
-    private fun keepInSync(player: MediaPlayerHandler) {
+    /**
+     * Vuelve a aplicar el estado cada segundo (cubre cargas lentas y desfases) y vigila que el
+     * invitado no ponga su propia música: si lo intenta, se avisa y se vuelve a la del anfitrión.
+     */
+    private fun keepInSync(
+        player: MediaPlayerHandler,
+        songs: SongRepository,
+    ) {
         guestJob?.cancel()
         guestJob =
             scope.launch {
+                var lastId: String? = null
                 while (true) {
                     delay(1000)
-                    applyHostState(player)
+                    val id = player.nowPlaying.value?.mediaId?.removePrefix("Video")
+                    val loading = loadJob?.isActive == true
+                    if (hostTrackId.isNotEmpty() && !loading) {
+                        if (id != null && id != hostTrackId) {
+                            val endedNaturally = lastDurationMs > 0 && lastDurationMs - lastProgressMs <= 4000
+                            val userPick = id != lastId && !endedNaturally
+                            mismatchSeconds++
+                            // Cambio manual: se avisa. Si es el fin natural del tema, se espera al anfitrión.
+                            if (userPick || mismatchSeconds >= 5) {
+                                if (userPick) notice.value = TogetherNotice.PICK_BLOCKED
+                                player.player.pause()
+                                hostTrack?.let { load(it, player, songs) }
+                                mismatchSeconds = 0
+                            }
+                        } else {
+                            mismatchSeconds = 0
+                            applyHostState(player)
+                        }
+                    }
+                    lastId = id
+                    lastProgressMs = player.getProgress()
+                    lastDurationMs = player.getPlayerDuration()
                 }
             }
     }
@@ -377,6 +541,8 @@ object TogetherSession {
         if (shared.id.isEmpty()) return
         loadJob?.cancel()
         hostTrackId = shared.id
+        hostTrack = shared
+        mismatchSeconds = 0
         lastSeekMs = 0
         loadJob =
             scope.launch {
@@ -394,7 +560,7 @@ object TogetherSession {
             }
     }
 
-    private fun SharedTrack.toTrack() =
+    private fun SharedTrack.toTrack(): Track =
         Track(
             album = null,
             artists = null,

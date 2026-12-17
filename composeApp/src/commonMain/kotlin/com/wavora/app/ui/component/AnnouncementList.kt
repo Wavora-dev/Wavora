@@ -39,8 +39,10 @@ import org.koin.compose.koinInject
 /** Avisos de Wavora, arriba en la pantalla de la campana. Verlos los marca como leídos. */
 @Composable
 fun AnnouncementList() {
-    val items by AnnouncementCenter.items.collectAsState()
+    val all by AnnouncementCenter.items.collectAsState()
     val dataStore = koinInject<DataStoreManager>()
+    val clearedIds by remember { dataStore.getString(AnnouncementCenter.clearedKey()) }.collectAsState(initial = "")
+    val items = all.filter { it.id !in clearedIds.orEmpty().split(',') }
     LaunchedEffect(Unit) {
         AnnouncementCenter.refresh(if (getPlatform() == Platform.Desktop) "windows" else "android")
     }
@@ -70,7 +72,9 @@ fun AnnouncementList() {
 fun NotificationBadge(modifier: Modifier = Modifier) {
     val dataStore = koinInject<DataStoreManager>()
     val commonRepository = koinInject<CommonRepository>()
-    val items by AnnouncementCenter.items.collectAsState()
+    val all by AnnouncementCenter.items.collectAsState()
+    val clearedIds by remember { dataStore.getString(AnnouncementCenter.clearedKey()) }.collectAsState(initial = "")
+    val items = all.filter { it.id !in clearedIds.orEmpty().split(',') }
     val read by remember { dataStore.getString(AnnouncementCenter.readKey()) }.collectAsState(initial = null)
     val lastSeen by remember { dataStore.getString(NOTIFICATIONS_SEEN_KEY) }.collectAsState(initial = null)
     val artistTimes by produceState(emptyList<LocalDateTime>()) {

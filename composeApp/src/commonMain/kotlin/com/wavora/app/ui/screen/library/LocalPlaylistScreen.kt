@@ -1,5 +1,13 @@
 package com.wavora.app.ui.screen.library
 
+import wavora.composeapp.generated.resources.export_done
+import wavora.composeapp.generated.resources.export_failed
+import wavora.composeapp.generated.resources.no_duplicates
+import wavora.composeapp.generated.resources.duplicates_removed
+import com.wavora.domain.repository.SongRepository
+import com.wavora.app.expect.ui.rememberTextSaver
+import com.wavora.app.playlistimport.playlistToCsv
+import com.wavora.app.ui.component.AppMessages
 import wavora.composeapp.generated.resources.share_playlist
 import wavora.composeapp.generated.resources.share_playlist_text
 import wavora.composeapp.generated.resources.share_playlist_cut
@@ -453,6 +461,49 @@ fun LocalPlaylistScreen(
         )
     }
     val coroutineScope = rememberCoroutineScope()
+    val sharePlaylists = koinInject<LocalPlaylistRepository>()
+    val shareHeader = stringResource(Res.string.share_playlist_text, uiState.title)
+    val songsRepo = koinInject<SongRepository>()
+    val exportedText = stringResource(Res.string.export_done)
+    val exportFailed = stringResource(Res.string.export_failed)
+    val saveCsv = rememberTextSaver { ok -> AppMessages.text.value = if (ok) exportedText else exportFailed }
+    val onExport: () -> Unit = {
+        coroutineScope.launch {
+            val tracks = sharePlaylists.getLocalPlaylist(uiState.id).first().data?.tracks.orEmpty()
+            if (tracks.isNotEmpty()) {
+                val safeName = uiState.title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifEmpty { "playlist" }
+                saveCsv("$safeName.csv", playlistToCsv(tracks, songsRepo))
+            }
+        }
+    }
+    val noDuplicates = stringResource(Res.string.no_duplicates)
+    val onRemoveDuplicates: () -> Unit = {
+        coroutineScope.launch {
+            val tracks = sharePlaylists.getLocalPlaylist(uiState.id).first().data?.tracks.orEmpty()
+            val unique = tracks.distinct()
+            if (unique.size == tracks.size) {
+                AppMessages.text.value = noDuplicates
+            } else {
+                sharePlaylists.updateLocalPlaylistTracks(unique, uiState.id)
+                AppMessages.text.value = getString(Res.string.duplicates_removed, tracks.size - unique.size)
+            }
+        }
+    }
+    val onShare: () -> Unit = {
+        coroutineScope.launch {
+            val tracks = sharePlaylists.getLocalPlaylist(uiState.id).first().data?.tracks.orEmpty()
+            if (tracks.isNotEmpty()) {
+                val link = PlaylistShare.link(SharedPlaylist(uiState.title, tracks))
+                val cut =
+                    if (tracks.size > PlaylistShare.MAX_TRACKS) {
+                        " " + getString(Res.string.share_playlist_cut, PlaylistShare.MAX_TRACKS)
+                    } else {
+                        ""
+                    }
+                shareUrl(getString(Res.string.share_playlist), "$shareHeader$cut\n$link")
+            }
+        }
+    }
     val dragDropState =
         rememberDragDropState(lazyState) { from, to ->
             coroutineScope.launch {
@@ -1138,29 +1189,13 @@ fun LocalPlaylistScreen(
                                             viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick)
                                         }
                                         Spacer(Modifier.size(5.dp))
-                                        val sharePlaylists = koinInject<LocalPlaylistRepository>()
-                                        val shareScope = rememberCoroutineScope()
-                                        val shareHeader = stringResource(Res.string.share_playlist_text, uiState.title)
                                         RippleIconButton(
                                             modifier =
                                                 Modifier.size(36.dp),
                                             resId = Res.drawable.baseline_share_24,
                                             fillMaxSize = true,
                                         ) {
-                                            shareScope.launch {
-                                                val tracks =
-                                                    sharePlaylists.getLocalPlaylist(uiState.id).first().data?.tracks.orEmpty()
-                                                if (tracks.isNotEmpty()) {
-                                                    val link = PlaylistShare.link(SharedPlaylist(uiState.title, tracks))
-                                                    val cut =
-                                                        if (tracks.size > PlaylistShare.MAX_TRACKS) {
-                                                            " " + getString(Res.string.share_playlist_cut, PlaylistShare.MAX_TRACKS)
-                                                        } else {
-                                                            ""
-                                                        }
-                                                    shareUrl(getString(Res.string.share_playlist), "$shareHeader$cut\n$link")
-                                                }
-                                            }
+                                            onShare()
                                         }
                                         Spacer(Modifier.size(5.dp))
                                         RippleIconButton(
@@ -1469,6 +1504,9 @@ fun LocalPlaylistScreen(
             onUpdatePlaylist = {
                 viewModel.updateListTrackSynced(uiState.id)
             },
+            onShare = onShare,
+            onExport = onExport,
+            onRemoveDuplicates = onRemoveDuplicates,
             onDelete = {
                 viewModel.deletePlaylist(uiState.id)
                 navController.navigateUp()

@@ -1,5 +1,8 @@
 package com.wavora.app.ui.component
 
+import wavora.composeapp.generated.resources.together_suggest
+import com.wavora.app.together.TogetherSession
+import com.wavora.app.together.SharedTrack
 import wavora.composeapp.generated.resources.no_blocked_artists
 import com.wavora.domain.manager.DataStoreManager
 import com.wavora.domain.mediaservice.handler.BlockedArtists
@@ -101,5 +104,27 @@ fun BlockedArtistsSetting() {
                 }) { Text(stringResource(Res.string.unblock)) }
             }
         }
+    }
+}
+
+/** Solo aparece dentro de una sala, para quien no es anfitrión. */
+@Composable
+fun SuggestToRoomButton(
+    videoId: String,
+    title: String,
+    artist: String,
+    thumbnail: String?,
+    onDone: () -> Unit,
+) {
+    val state by TogetherSession.state.collectAsState()
+    if (state.roomCode.isEmpty() || state.isHost || videoId.isEmpty()) return
+    TextButton(
+        modifier = Modifier.padding(horizontal = 12.dp),
+        onClick = {
+            TogetherSession.suggestSong(SharedTrack(videoId, title, artist, 0, thumbnail.orEmpty()))
+            onDone()
+        },
+    ) {
+        Text(stringResource(Res.string.together_suggest), color = Color.White)
     }
 }

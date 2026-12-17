@@ -19,6 +19,8 @@ import java.time.LocalDateTime
  * stub can delegate without duplicating any window-construction logic.
  */
 fun main(args: Array<String>) {
+    // "Iniciar con Windows" abre la app ya minimizada en la bandeja.
+    if ("--minimized" in args) System.setProperty("wavora.startMinimized", "true")
     // AUDIT INSTRUMENTATION - PUNTO 1 (pedido explícito, solo evidencia, sin
     // fix funcional): marca si el proceso llega hasta acá, justo antes de
     // llamar a runDesktopApp(). Se escribe con un FileWriter propio - no con

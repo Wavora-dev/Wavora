@@ -1,5 +1,11 @@
 package com.wavora.app.ui.screen.home
 
+import com.wavora.domain.repository.CommonRepository
+import wavora.composeapp.generated.resources.clear_notifications
+import com.wavora.app.announcements.AnnouncementCenter
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.wavora.domain.manager.DataStoreManager
 import androidx.compose.runtime.LaunchedEffect
 import org.koin.compose.koinInject
@@ -86,6 +92,17 @@ fun NotificationScreen(
                 RippleIconButton(resId = Res.drawable.baseline_arrow_back_ios_new_24) {
                     navController.navigateUp()
                 }
+            },
+            actions = {
+                val commonRepository = koinInject<CommonRepository>()
+                val clearStore = koinInject<DataStoreManager>()
+                val clearScope = rememberCoroutineScope()
+                TextButton(onClick = {
+                    clearScope.launch {
+                        listNotification.orEmpty().forEach { commonRepository.deleteNotification(it.id) }
+                        AnnouncementCenter.clearAll(clearStore)
+                    }
+                }) { Text(stringResource(Res.string.clear_notifications)) }
             },
         )
         // Al abrir la pantalla, lo que había queda como visto y el círculo rojo desaparece.

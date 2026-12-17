@@ -20,6 +20,7 @@ object AnnouncementCenter {
     private const val URL = "https://raw.githubusercontent.com/Wavora-dev/Wavora/main/notifications.json"
     private const val NOTIFIED = "announcements_notified"
     private const val READ = "announcements_read"
+    private const val CLEARED = "announcements_cleared"
 
     private val mutex = Mutex()
     private val mutableItems = MutableStateFlow<List<Announcement>>(emptyList())
@@ -66,6 +67,15 @@ object AnnouncementCenter {
     }
 
     fun readKey() = READ
+
+    fun clearedKey() = CLEARED
+
+    /** "Limpiar": oculta de la lista los avisos de ahora (y los marca como leídos). */
+    suspend fun clearAll(dataStore: DataStoreManager) {
+        val cleared = ids(dataStore, CLEARED) + items.value.map { it.id }
+        dataStore.putString(CLEARED, cleared.joinToString(","))
+        markRead(dataStore)
+    }
 
     private suspend fun ids(
         dataStore: DataStoreManager,

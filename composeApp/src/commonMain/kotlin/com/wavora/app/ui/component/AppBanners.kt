@@ -1,5 +1,18 @@
 package com.wavora.app.ui.component
 
+import wavora.composeapp.generated.resources.together_notice_suggest_sent
+import wavora.composeapp.generated.resources.together_notice_suggest_ok
+import wavora.composeapp.generated.resources.together_notice_suggest_no
+import wavora.composeapp.generated.resources.together_suggestion_banner
+import wavora.composeapp.generated.resources.duplicate_track_banner
+import com.wavora.domain.mediaservice.handler.DuplicateTracks
+import wavora.composeapp.generated.resources.together_notice_pick
+import wavora.composeapp.generated.resources.together_notice_dissolved
+import wavora.composeapp.generated.resources.together_notice_kicked
+import wavora.composeapp.generated.resources.together_notice_request_sent
+import wavora.composeapp.generated.resources.together_notice_request_denied
+import wavora.composeapp.generated.resources.together_host_request_banner
+import com.wavora.app.together.TogetherNotice
 import com.wavora.app.playlistimport.SharedPlaylistInbox
 import com.wavora.domain.mediaservice.handler.DownloadHandler
 import com.wavora.domain.mediaservice.handler.DownloadFailures
@@ -54,8 +67,13 @@ fun AppBanners() {
     val shared by SharedPlaylistInbox.pending.collectAsState()
     shared?.let { SharedPlaylistDialog(it) { SharedPlaylistInbox.pending.value = null } }
 
+    val roomNotice by TogetherSession.notice.collectAsState()
+    val hostRequest = together.hostRequests.firstOrNull()
+    val suggestion = together.suggestions.firstOrNull()
+    val duplicate by DuplicateTracks.last.collectAsState()
+    val appMessage by AppMessages.text.collectAsState()
     val request = together.requests.firstOrNull()
-    if (request == null && failedId == null) return
+    if (request == null && failedId == null && roomNotice == null && hostRequest == null && suggestion == null && duplicate == null && appMessage == null) return
 
     val songs = koinInject<SongRepository>()
     val downloader = koinInject<DownloadHandler>()
@@ -63,6 +81,54 @@ fun AppBanners() {
 
     Popup(alignment = Alignment.TopCenter, offset = IntOffset(0, 80)) {
         Column {
+            roomNotice?.let { n ->
+                val text =
+                    stringResource(
+                        when (n) {
+                            TogetherNotice.PICK_BLOCKED -> Res.string.together_notice_pick
+                            TogetherNotice.DISSOLVED -> Res.string.together_notice_dissolved
+                            TogetherNotice.KICKED -> Res.string.together_notice_kicked
+                            TogetherNotice.HOST_REQUEST_SENT -> Res.string.together_notice_request_sent
+                            TogetherNotice.HOST_REQUEST_DENIED -> Res.string.together_notice_request_denied
+                            TogetherNotice.SUGGEST_SENT -> Res.string.together_notice_suggest_sent
+                            TogetherNotice.SUGGEST_ACCEPTED -> Res.string.together_notice_suggest_ok
+                            TogetherNotice.SUGGEST_DECLINED -> Res.string.together_notice_suggest_no
+                        },
+                    )
+                Banner(text) {
+                    TextButton(onClick = { TogetherSession.notice.value = null }) { Text(stringResource(Res.string.dismiss_banner)) }
+                }
+            }
+            if (suggestion != null) {
+                Banner(stringResource(Res.string.together_suggestion_banner, suggestion.from, suggestion.track.title)) {
+                    TextButton(onClick = { TogetherSession.acceptSuggestion(suggestion) }) {
+                        Text(stringResource(Res.string.together_accept))
+                    }
+                    TextButton(onClick = { TogetherSession.declineSuggestion(suggestion) }) {
+                        Text(stringResource(Res.string.together_reject))
+                    }
+                }
+            }
+            duplicate?.let { (song, list) ->
+                Banner(stringResource(Res.string.duplicate_track_banner, song, list)) {
+                    TextButton(onClick = { DuplicateTracks.last.value = null }) { Text(stringResource(Res.string.dismiss_banner)) }
+                }
+            }
+            appMessage?.let { text ->
+                Banner(text) {
+                    TextButton(onClick = { AppMessages.text.value = null }) { Text(stringResource(Res.string.dismiss_banner)) }
+                }
+            }
+            if (hostRequest != null) {
+                Banner(stringResource(Res.string.together_host_request_banner, hostRequest.user.name)) {
+                    TextButton(onClick = { TogetherSession.acceptHostRequest(hostRequest) }) {
+                        Text(stringResource(Res.string.together_accept))
+                    }
+                    TextButton(onClick = { TogetherSession.denyHostRequest(hostRequest) }) {
+                        Text(stringResource(Res.string.together_reject))
+                    }
+                }
+            }
             if (request != null) {
                 Banner(stringResource(Res.string.join_request_banner, request.name)) {
                     TextButton(onClick = { TogetherSession.approve(request.id) }) {

@@ -579,7 +579,7 @@ private fun androidx.compose.ui.window.ApplicationScope.WavoraMainWindow(
         }
     }
 
-    var isVisible by remember { mutableStateOf(true) }
+    var isVisible by remember { mutableStateOf(System.getProperty("wavora.startMinimized") != "true") }
     // The single-instance guard now runs before startKoin (top of
     // runDesktopApp). Here we only react to a restore request raised when a
     // second instance launches: bring the window back to the foreground and

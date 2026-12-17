@@ -1,5 +1,6 @@
 package com.wavora.app.ui.screen.home
 
+import com.wavora.app.ui.component.AutostartSetting
 import wavora.composeapp.generated.resources.blocked_artists
 import com.wavora.app.ui.component.BlockedArtistsSetting
 import wavora.composeapp.generated.resources.close
@@ -1095,6 +1096,7 @@ fun SettingScreen(
         if (getPlatform() == Platform.Desktop) {
             section("audio_output") {
                 AudioOutputSetting()
+                AutostartSetting()
             }
         }
         section("lyrics") {

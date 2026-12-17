@@ -3482,6 +3482,25 @@ class VlcPlayerAdapter(
                                             } catch (_: Exception) {
                                             }
                                             precachedPlayer.play()
+                                            // VLC crea la salida de audio al empezar a reproducir y el silencio
+                                            // pedido ANTES no siempre se aplica: dejaba escapar ~1 s del tema
+                                            // siguiente. Se refuerza cada 50 ms durante el primer 1,5 s, y solo
+                                            // mientras siga siendo el player en precarga (el crossfade empieza
+                                            // mucho después, ver PRECACHE_AUDIO_PREROLL_LEAD_MS).
+                                            coroutineScope.launch {
+                                                repeat(30) {
+                                                    delay(50)
+                                                    if (precachedPlayer.isReleased || precachedPlayer.preRollIntentionallyUnmuted ||
+                                                        precachedPlayer === currentPlayer || isCrossfading
+                                                    ) {
+                                                        return@launch
+                                                    }
+                                                    runCatching {
+                                                        precachedPlayer.mediaPlayer.audio().isMute = true
+                                                        precachedPlayer.mediaPlayer.audio().setVolume(0)
+                                                    }
+                                                }
+                                            }
                                             Logger.d(TAG, "Pre-rolling precached player for $nextVideoId (${PRECACHE_AUDIO_PREROLL_LEAD_MS}ms lead)")
                                             CrossfadeAudit.log(
                                                 "PREROLL_START",
