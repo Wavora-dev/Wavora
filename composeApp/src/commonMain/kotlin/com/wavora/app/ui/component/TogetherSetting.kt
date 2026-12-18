@@ -1,5 +1,9 @@
 package com.wavora.app.ui.component
 
+import com.wavora.domain.manager.DataStoreManager
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.wavora.domain.mediaservice.handler.MediaPlayerHandler
 import com.wavora.domain.repository.SongRepository
 import androidx.compose.foundation.background
@@ -95,7 +99,12 @@ fun TogetherSetting() {
     val player = koinInject<MediaPlayerHandler>()
     val songs = koinInject<SongRepository>()
     val state by TogetherSession.state.collectAsState()
+    // El nombre se guarda: se escribe una vez y se puede cambiar cuando se quiera.
+    val dataStore = koinInject<DataStoreManager>()
+    val nameScope = rememberCoroutineScope()
+    val savedName by remember { dataStore.getString("together_name") }.collectAsState(initial = null)
     var name by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(savedName) { if (name.isEmpty() && !savedName.isNullOrEmpty()) name = savedName.orEmpty() }
     var code by rememberSaveable { mutableStateOf(TogetherInvite.pendingCode.value) }
     val small = LocalAppTypography.current.bodySmall
 
@@ -112,7 +121,10 @@ fun TogetherSetting() {
                 Text(stringResource(Res.string.together_notice), style = small)
                 OutlinedTextField(
                     name,
-                    { name = it.take(24) },
+                    {
+                        name = it.take(24)
+                        nameScope.launch { dataStore.putString("together_name", name.trim()) }
+                    },
                     label = { Text(stringResource(Res.string.together_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -174,17 +186,17 @@ private fun TogetherRoom(state: TogetherState) {
             },
             style = small,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { clipboard.setText(AnnotatedString(state.roomCode)) }) {
-                Text(stringResource(Res.string.together_copy))
-            }
-            Button(onClick = { shareUrl(shareTitle, invite) }) {
-                Text(
-                    stringResource(
-                        if (getPlatform() == Platform.Desktop) Res.string.together_copy_link else Res.string.together_share_invite,
-                    ),
-                )
-            }
+        // En columna y a lo ancho: lado a lado se achicaban y el texto se cortaba en varias líneas.
+        Button(onClick = { shareUrl(shareTitle, invite) }, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                stringResource(
+                    if (getPlatform() == Platform.Desktop) Res.string.together_copy_link else Res.string.together_share_invite,
+                ),
+                maxLines = 1,
+            )
+        }
+        OutlinedButton(onClick = { clipboard.setText(AnnotatedString(state.roomCode)) }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(Res.string.together_copy), maxLines = 1)
         }
     }
 

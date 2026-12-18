@@ -796,4 +796,6 @@
     <string name="export_failed">No se pudo exportar la playlist</string>
     <string name="autostart">Iniciar con Windows</string>
     <string name="autostart_help">Wavora se abre minimizada en la bandeja al iniciar sesión.</string>
+    <string name="together_notice_join_sent">Pedido enviado. Esperá a que el anfitrión te acepte.</string>
+    <string name="together_notice_joined">Ya estás en la sala.</string>
 </resources>

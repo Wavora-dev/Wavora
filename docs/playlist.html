@@ -30,4 +30,6 @@
     var name = decodeURIComponent(escape(b.split('\n')[0]));
     document.getElementById('title').textContent = '“' + name + '”';
   } catch (e) {}
+  // Intenta abrir la app sola; el botón queda por si el navegador lo bloquea.
+  setTimeout(function () { window.location.href = document.getElementById('open').href; }, 600);
 </script>

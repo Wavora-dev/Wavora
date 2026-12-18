@@ -94,14 +94,11 @@ fun NotificationScreen(
                 }
             },
             actions = {
-                val commonRepository = koinInject<CommonRepository>()
                 val clearStore = koinInject<DataStoreManager>()
                 val clearScope = rememberCoroutineScope()
                 TextButton(onClick = {
-                    clearScope.launch {
-                        listNotification.orEmpty().forEach { commonRepository.deleteNotification(it.id) }
-                        AnnouncementCenter.clearAll(clearStore)
-                    }
+                    viewModel.clearAll()
+                    clearScope.launch { AnnouncementCenter.clearAll(clearStore) }
                 }) { Text(stringResource(Res.string.clear_notifications)) }
             },
         )

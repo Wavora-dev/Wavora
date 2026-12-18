@@ -1,5 +1,11 @@
 package com.wavora.app.ui.component
 
+import wavora.composeapp.generated.resources.together_notice_join_sent
+import wavora.composeapp.generated.resources.together_notice_joined
+import com.wavora.domain.manager.DataStoreManager
+import com.wavora.domain.mediaservice.handler.MediaPlayerHandler
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import wavora.composeapp.generated.resources.together_notice_suggest_sent
 import wavora.composeapp.generated.resources.together_notice_suggest_ok
 import wavora.composeapp.generated.resources.together_notice_suggest_no
@@ -61,8 +67,29 @@ fun AppBanners() {
     val failedId by DownloadFailures.lastFailedVideoId.collectAsState()
     val inviteCode by TogetherInvite.pendingCode.collectAsState()
 
-    // Llegó por un enlace de invitación: abrir la ventana de salas.
-    if (inviteCode.isNotEmpty()) TogetherDialog { TogetherInvite.pendingCode.value = "" }
+    // Llegó por un enlace de invitación: si ya hay un nombre guardado, entra directo;
+    // si no, se abre la ventana de salas con el código puesto para que lo escriba una vez.
+    val joinStore = koinInject<DataStoreManager>()
+    val joinPlayer = koinInject<MediaPlayerHandler>()
+    val joinSongs = koinInject<SongRepository>()
+    var askName by remember { mutableStateOf(false) }
+    LaunchedEffect(inviteCode) {
+        if (inviteCode.isEmpty()) return@LaunchedEffect
+        val name = joinStore.getString("together_name").first().orEmpty().trim()
+        val busy = TogetherSession.state.value.roomCode.isNotEmpty() || TogetherSession.state.value.connecting
+        if (name.isNotEmpty() && !busy) {
+            TogetherSession.join(inviteCode, name, joinPlayer, joinSongs)
+            TogetherInvite.pendingCode.value = ""
+        } else {
+            askName = true
+        }
+    }
+    if (askName) {
+        TogetherDialog {
+            askName = false
+            TogetherInvite.pendingCode.value = ""
+        }
+    }
 
     val shared by SharedPlaylistInbox.pending.collectAsState()
     shared?.let { SharedPlaylistDialog(it) { SharedPlaylistInbox.pending.value = null } }
@@ -73,6 +100,28 @@ fun AppBanners() {
     val duplicate by DuplicateTracks.last.collectAsState()
     val appMessage by AppMessages.text.collectAsState()
     val request = together.requests.firstOrNull()
+    // Los avisos pasajeros se van solos a los 5 segundos.
+    LaunchedEffect(roomNotice) {
+        val n = roomNotice
+        if (n != null && n != TogetherNotice.DISSOLVED && n != TogetherNotice.KICKED) {
+            delay(5000)
+            if (TogetherSession.notice.value == n) TogetherSession.notice.value = null
+        }
+    }
+    LaunchedEffect(appMessage) {
+        val m = appMessage
+        if (m != null) {
+            delay(5000)
+            if (AppMessages.text.value == m) AppMessages.text.value = null
+        }
+    }
+    LaunchedEffect(duplicate) {
+        val d = duplicate
+        if (d != null) {
+            delay(5000)
+            if (DuplicateTracks.last.value == d) DuplicateTracks.last.value = null
+        }
+    }
     if (request == null && failedId == null && roomNotice == null && hostRequest == null && suggestion == null && duplicate == null && appMessage == null) return
 
     val songs = koinInject<SongRepository>()
@@ -93,6 +142,8 @@ fun AppBanners() {
                             TogetherNotice.SUGGEST_SENT -> Res.string.together_notice_suggest_sent
                             TogetherNotice.SUGGEST_ACCEPTED -> Res.string.together_notice_suggest_ok
                             TogetherNotice.SUGGEST_DECLINED -> Res.string.together_notice_suggest_no
+                            TogetherNotice.JOIN_SENT -> Res.string.together_notice_join_sent
+                            TogetherNotice.JOINED -> Res.string.together_notice_joined
                         },
                     )
                 Banner(text) {

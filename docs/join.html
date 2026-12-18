@@ -26,4 +26,6 @@
   var code = (params.get('code') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
   document.getElementById('code').textContent = code;
   document.getElementById('open').href = 'wavora://together?code=' + code;
+  // Intenta abrir la app sola; el botón queda por si el navegador lo bloquea.
+  setTimeout(function () { window.location.href = document.getElementById('open').href; }, 600);
 </script>

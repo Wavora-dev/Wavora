@@ -877,4 +877,6 @@
     <string name="export_failed">Could not export the playlist</string>
     <string name="autostart">Start with Windows</string>
     <string name="autostart_help">Wavora opens minimized in the tray when you sign in.</string>
+    <string name="together_notice_join_sent">Join request sent. Wait for the host to accept you.</string>
+    <string name="together_notice_joined">You are in the room.</string>
 </resources>

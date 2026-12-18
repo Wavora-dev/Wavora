@@ -469,7 +469,7 @@ fun LocalPlaylistScreen(
     val saveCsv = rememberTextSaver { ok -> AppMessages.text.value = if (ok) exportedText else exportFailed }
     val onExport: () -> Unit = {
         coroutineScope.launch {
-            val tracks = sharePlaylists.getLocalPlaylist(uiState.id).first().data?.tracks.orEmpty()
+            val tracks = sharePlaylists.getLocalPlaylist(uiState.id).first { it.data != null }.data?.tracks.orEmpty()
             if (tracks.isNotEmpty()) {
                 val safeName = uiState.title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifEmpty { "playlist" }
                 saveCsv("$safeName.csv", playlistToCsv(tracks, songsRepo))
@@ -479,7 +479,7 @@ fun LocalPlaylistScreen(
     val noDuplicates = stringResource(Res.string.no_duplicates)
     val onRemoveDuplicates: () -> Unit = {
         coroutineScope.launch {
-            val tracks = sharePlaylists.getLocalPlaylist(uiState.id).first().data?.tracks.orEmpty()
+            val tracks = sharePlaylists.getLocalPlaylist(uiState.id).first { it.data != null }.data?.tracks.orEmpty()
             val unique = tracks.distinct()
             if (unique.size == tracks.size) {
                 AppMessages.text.value = noDuplicates
@@ -491,7 +491,7 @@ fun LocalPlaylistScreen(
     }
     val onShare: () -> Unit = {
         coroutineScope.launch {
-            val tracks = sharePlaylists.getLocalPlaylist(uiState.id).first().data?.tracks.orEmpty()
+            val tracks = sharePlaylists.getLocalPlaylist(uiState.id).first { it.data != null }.data?.tracks.orEmpty()
             if (tracks.isNotEmpty()) {
                 val link = PlaylistShare.link(SharedPlaylist(uiState.title, tracks))
                 val cut =

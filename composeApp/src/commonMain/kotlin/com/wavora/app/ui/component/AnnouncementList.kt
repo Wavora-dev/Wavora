@@ -1,5 +1,7 @@
 package com.wavora.app.ui.component
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.wavora.domain.repository.CommonRepository
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.runtime.produceState
@@ -77,7 +79,8 @@ fun NotificationBadge(modifier: Modifier = Modifier) {
     val items = all.filter { it.id !in clearedIds.orEmpty().split(',') }
     val read by remember { dataStore.getString(AnnouncementCenter.readKey()) }.collectAsState(initial = null)
     val lastSeen by remember { dataStore.getString(NOTIFICATIONS_SEEN_KEY) }.collectAsState(initial = null)
-    val artistTimes by produceState(emptyList<LocalDateTime>()) {
+    var refreshTick by remember { mutableStateOf(0) }
+    val artistTimes by produceState(emptyList<LocalDateTime>(), refreshTick) {
         commonRepository.getAllNotifications().collect { value = it.orEmpty().map { n -> n.time } }
     }
 
@@ -85,6 +88,7 @@ fun NotificationBadge(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) {
         while (true) {
             AnnouncementCenter.refresh(if (getPlatform() == Platform.Desktop) "windows" else "android")
+            refreshTick++
             delay(15 * 60 * 1000L)
         }
     }

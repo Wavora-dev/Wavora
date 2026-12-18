@@ -1,1 +1,39 @@
-[]
+[
+  {
+    "id": "2026-12-17-salas-265",
+    "title": {
+      "es": "Escuchar juntos, más completo",
+      "en": "Listen together, improved",
+      "pt": "Ouvir juntos, mais completo",
+      "fr": "Écouter ensemble, en mieux",
+      "de": "Gemeinsam hören, jetzt besser",
+      "it": "Ascolta insieme, ancora meglio",
+      "ru": "«Слушать вместе» стало лучше",
+      "tr": "Birlikte dinle, daha iyi",
+      "ja": "「いっしょに聴く」が進化しました",
+      "ko": "함께 듣기가 더 좋아졌어요",
+      "zh-cn": "“一起听”更强大",
+      "id": "Dengarkan bersama, lebih lengkap"
+    },
+    "message": {
+      "es": "Pedí ser anfitrión, sugerí canciones, cerrá la sala y entrá con un toque desde el enlace de invitación.",
+      "en": "Ask to be host, suggest songs, close the room and join with one tap from the invite link.",
+      "pt": "Peça para ser anfitrião, sugira músicas, encerre a sala e entre com um toque pelo link de convite.",
+      "fr": "Demandez à être hôte, suggérez des titres, fermez le salon et rejoignez-le d'un seul geste via le lien.",
+      "de": "Host-Rolle anfragen, Songs vorschlagen, Raum schließen und per Einladungslink mit einem Tipp beitreten.",
+      "it": "Chiedi di diventare host, suggerisci brani, chiudi la stanza ed entra con un tocco dal link di invito.",
+      "ru": "Просите роль хозяина, предлагайте треки, закрывайте комнату и входите по ссылке-приглашению в одно касание.",
+      "tr": "Oda sahibi olmayı iste, şarkı öner, odayı kapat ve davet bağlantısıyla tek dokunuşla katıl.",
+      "ja": "ホストのリクエスト、曲の提案、ルームを閉じる機能に加え、招待リンクからワンタップで参加できます。",
+      "ko": "호스트 요청, 곡 제안, 방 닫기를 지원하고 초대 링크로 한 번에 참여할 수 있습니다.",
+      "zh-cn": "可申请成为房主、推荐歌曲、关闭房间，并通过邀请链接一键加入。",
+      "id": "Minta jadi host, sarankan lagu, tutup ruangan, dan gabung sekali ketuk lewat tautan undangan."
+    },
+    "url": "https://github.com/Wavora-dev/Wavora/releases",
+    "platforms": [
+      "android",
+      "windows"
+    ],
+    "expires": "2027-01-31"
+  }
+]

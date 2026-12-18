@@ -1,5 +1,6 @@
 package com.wavora.app.service.announcements
 
+import com.wavora.app.R
 import com.wavora.app.announcements.forLanguage
 import kotlinx.coroutines.flow.first
 import com.wavora.domain.manager.DataStoreManager
@@ -65,7 +66,7 @@ class AnnouncementWorker(
             val notification =
                 NotificationCompat
                     .Builder(context, CHANNEL)
-                    .setSmallIcon(context.applicationInfo.icon)
+                    .setSmallIcon(R.drawable.ic_notification_w) // ícono blanco de la barra de estado
                     .setContentTitle(title)
                     .setContentText(message)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(message))

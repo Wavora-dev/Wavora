@@ -1,5 +1,6 @@
 package com.wavora.app.together
 
+import kotlinx.coroutines.DelicateCoroutinesApi
 import io.ktor.websocket.close
 import com.wavora.app.utils.VersionManager
 import com.wavora.domain.model.player.GenericMediaItem
@@ -49,6 +50,8 @@ enum class TogetherNotice {
     SUGGEST_SENT,
     SUGGEST_ACCEPTED,
     SUGGEST_DECLINED,
+    JOIN_SENT,
+    JOINED,
 }
 
 data class TogetherState(
@@ -70,6 +73,8 @@ data class TogetherState(
  * los invitados los aplican a su propio reproductor (cada uno hace su streaming).
  * Vive fuera de la pantalla para que la sala siga abierta al navegar.
  */
+// isClosedForSend: solo esta clase cierra la cola (al salir de la sala), así que no hay carrera.
+@OptIn(DelicateCoroutinesApi::class)
 object TogetherSession {
     // Servidor público comunitario, el mismo que usan Metrolist y SimpMusic. Es gratuito.
     private const val SERVER = "wss://metroserverx.meowery.eu/ws"
@@ -88,10 +93,12 @@ object TogetherSession {
 
     private const val ROOM_CLOSED = "wavora:room_closed"
     private const val HOST_ACCEPTED = "wavora:host_accepted"
+    private const val SONG_ACCEPTED = "wavora:accepted"
     private const val HOST_REQUEST_ID = "wavora-host-request"
     private var myName = ""
     private var playerRef: MediaPlayerHandler? = null
     private val mySuggested = mutableSetOf<String>()
+    private var approving: SongSuggestion? = null
     private var hostTrack: SharedTrack? = null
     private var lastProgressMs = 0L
     private var lastDurationMs = 0L
@@ -133,6 +140,7 @@ object TogetherSession {
     fun join(code: String, name: String, player: MediaPlayerHandler, songs: SongRepository) {
         myName = name
         playerRef = player
+        notice.value = TogetherNotice.JOIN_SENT
         connect("join_room", proto { string(1, code.trim().uppercase()); string(2, name) }, player, songs)
     }
 
@@ -173,6 +181,10 @@ object TogetherSession {
     }
 
     fun acceptSuggestion(suggestion: SongSuggestion) {
+        approving = suggestion
+        // Wavora no usa la cola del servidor; si queda la canción ahí, una segunda aprobación de la
+        // misma falla con "duplicate_track" y la sugerencia sigue pendiente para siempre.
+        send("playback_action", proto { string(1, "queue_clear") })
         send("approve_suggestion", proto { string(1, suggestion.suggestionId) })
         mutableState.update { s -> s.copy(suggestions = s.suggestions - suggestion) }
         val player = playerRef ?: return
@@ -358,6 +370,7 @@ object TogetherSession {
                 }
             }
             "join_approved" -> {
+                notice.value = TogetherNotice.JOINED
                 myId = p.string(2)
                 sessionToken = p.string(3)
                 val room = p.message(4)
@@ -389,9 +402,14 @@ object TogetherSession {
             }
             "suggestion_received" -> {
                 val track = p.message(4)?.let { SharedTrack.decode(it) }
+                // Tras un cambio de anfitrión el servidor reenvía lo pendiente, incluso lo que pidió
+                // el propio nuevo anfitrión: se descarta.
+                if (p.string(2) == myId) return
                 if (track != null && track.id != HOST_REQUEST_ID && state.value.isHost) {
                     val suggestion = SongSuggestion(p.string(3), track, p.string(1))
-                    mutableState.update { s -> s.copy(suggestions = s.suggestions + suggestion) }
+                    mutableState.update { s ->
+                        s.copy(suggestions = s.suggestions.filterNot { it.suggestionId == suggestion.suggestionId } + suggestion)
+                    }
                 } else if (track?.id == HOST_REQUEST_ID && state.value.isHost) {
                     val request = HostRequest(TogetherUser(p.string(2), p.string(3)), p.string(1))
                     mutableState.update { s ->
@@ -402,6 +420,7 @@ object TogetherSession {
             "suggestion_rejected" ->
                 when (p.string(2)) {
                     HOST_ACCEPTED -> Unit
+                    SONG_ACCEPTED -> notice.value = TogetherNotice.SUGGEST_ACCEPTED
                     "denied" -> notice.value = TogetherNotice.HOST_REQUEST_DENIED
                     else -> if (mySuggested.isNotEmpty()) notice.value = TogetherNotice.SUGGEST_DECLINED
                 }
@@ -424,7 +443,7 @@ object TogetherSession {
                 }
             "host_changed" -> {
                 val nowHost = p.string(1) == myId
-                mutableState.update { it.copy(isHost = nowHost, hostId = p.string(1), hostRequests = emptyList()) }
+                mutableState.update { it.copy(isHost = nowHost, hostId = p.string(1), hostRequests = emptyList(), suggestions = emptyList()) }
                 if (nowHost) {
                     guestJob?.cancel()
                     startHosting(player)
@@ -436,7 +455,11 @@ object TogetherSession {
             "pong" -> clockOffsetMs = ((p.number(2) - p.number(1)) + (p.number(3) - now())) / 2
             "sync_playback" -> if (!state.value.isHost) applyAction(p, player, songs)
             "error" ->
-                if (p.string(1) == "no_track") {
+                if (p.string(1) in setOf("duplicate_track", "queue_full", "queue_too_large")) {
+                    // La canción ya suena o ya estaba en cola: igual se da por aceptada y se limpia.
+                    approving?.let { send("reject_suggestion", proto { string(1, it.suggestionId); string(2, SONG_ACCEPTED) }) }
+                    approving = null
+                } else if (p.string(1) == "no_track") {
                     announcedId = "" // el servidor no tiene la canción: se vuelve a anunciar
                 } else if (p.string(1) == "session_not_found") {
                     val wasHost = state.value.isHost
